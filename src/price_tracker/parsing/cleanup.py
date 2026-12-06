@@ -31,7 +31,7 @@ def _sub(name: str, pattern: str, repl: str) -> Rule:
 
 _QUOTE_RE = re.compile(f"( ?)[{_QUOTES}]+( ?)")
 _LEAD_LETTER_RE = re.compile(r"^[a-wyz]\s+(?=\d)")
-_VAT_TAIL_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2}-?)\s*([A-D])\s*([x%*|][x%*|\s]*)$")
+_VAT_TAIL_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2}-?)\s*([A-D])\s*([*\s]*[x%|][x%*|\s]*)$")
 
 
 def _quotes(line: str) -> str:

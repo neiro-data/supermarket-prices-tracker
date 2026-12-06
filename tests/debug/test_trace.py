@@ -22,11 +22,11 @@ def test_rewe_trace() -> None:
     assert r["Geg. Mastercard 7,65"].status == "after_stop"
 
 
-def test_aldi_details_resolve_to_following_item() -> None:
+def test_aldi_details_resolve_per_kind_direction() -> None:
     r = _rows("aldi_sued")
     assert r["2 x 0,99"].status == "detail"
-    assert r["2 x 0,99"].line_no == r["Mineralwasser 1,98 B"].line_no
-    assert r["0,350 kg x 3,98 EUR/kg"].line_no == r["Hackfleisch 1,39 B"].line_no
+    assert r["2 x 0,99"].line_no == r["100001 Mineralwasser 1,98 B"].line_no
+    assert r["0,350 kg x 3,98 EUR/kg"].line_no == r["100003 Hackfleisch 1,39 B"].line_no
 
 
 def test_low_confidence_flag() -> None:
@@ -59,3 +59,12 @@ def test_unparsed_price_line_is_unmatched() -> None:
 def test_no_words_means_no_confidence() -> None:
     rows = _rows("rewe_ebon")
     assert all(r.ocr_conf is None and not r.low_conf for r in rows.values())
+
+
+def test_rewe_layout_trace() -> None:
+    rows = list(_rows("rewe_layout").values())
+    deposit_detail = next(r for r in rows if r.text == "2 Stk x 0,25")
+    assert deposit_detail.status == "ignored" and deposit_detail.line_no is None
+    r = _rows("rewe_layout")
+    assert r["2 Stk x 1,59"].status == "detail"
+    assert r["2 Stk x 1,59"].line_no == r["TESTSAFT 0,33 3,18 B"].line_no

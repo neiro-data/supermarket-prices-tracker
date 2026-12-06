@@ -1,14 +1,18 @@
+Bitte scanne diesen Barcode am Ausgang
+0000000000000000000000000
 ALDI SÜD
 Teststr. 7
 70173 Stuttgart
-05.11.2026 09:15:33
+EUR
 2 x 0,99
-Mineralwasser 1,98 B
-Butter 1,59 B
+100001 Mineralwasser 1,98 B
+100002 Butter 1,59 B
+100003 Hackfleisch 1,39 B
 0,350 kg x 3,98 EUR/kg
-Hackfleisch 1,39 B
 Leergut -0,25
 Coupon -0,50
-Summe 4,21
-Bar 5,00
-Rückgeld 0,79
+ALDI PREIS 4,21
+4 Artikel
+ec-Lastschrift EUR 4,21
+B 19,0% Netto 3,54 MwSt 0,67
+*0000 B000/000/000 05.11.26 09:15

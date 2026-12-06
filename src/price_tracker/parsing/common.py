@@ -7,15 +7,19 @@ from datetime import datetime
 from price_tracker.domain.models import LineType, ParsedStore
 from price_tracker.domain.money import parse_eur
 
-PRICE_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2})(-?)\s*([A-Z*]{0,2})$")
+PRICE_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2})(-?)\s*([A-Z]{0,2})\s*\*?$")
 WEIGHT_RE = re.compile(r"(\d+,\d{3})\s*kg\s*x\s*(\d+,\d{2})\s*(?:EUR|€)?\s*/\s*kg", re.IGNORECASE)
 QTY_RE = re.compile(r"(?<![\d,])(\d+)\s*(?:Stk|St\.?)?\s*x\s*(\d+,\d{2})", re.IGNORECASE)
 _DATE_RE = re.compile(
-    r"(?<!\d)(\d{2})\.(\d{2})\.(\d{4}|\d{2})(?!\d)(?:\D{0,4}(\d{2}):(\d{2})(?::(\d{2}))?)?"
+    r"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)(?:\D{0,4}(\d{2}):(\d{2})(?::(\d{2}))?)?"
+)
+_TIME_RE = re.compile(
+    r"(?:\b(?:uhr)?zeit:?\s*(\d{2}):(\d{2})(?::(\d{2}))?|^\s*(\d{2}):(\d{2}):(\d{2}))(?!\d)",
+    re.IGNORECASE,
 )
 _POSTAL_RE = re.compile(r"^\s*(\d{5})\s+(\S.*?)\s*$")
 _TOTAL_RE = re.compile(
-    r"^\s*(?:summe|zu zahlen|gesamtbetrag|total)\b.*?(\d{1,5},\d{2})\s*(?:eur|€)?\s*$",
+    r"^\s*(?:summe|zu zahlen|gesamtbetrag|total|aldi preis)\b.*?(\d{1,5},\d{2})\s*(?:eur|€)?\s*$",
     re.IGNORECASE,
 )
 _STOP_RE = re.compile(
@@ -55,7 +59,22 @@ def parse_date(text: str) -> datetime | None:
             year += 2000
         hh, mm, ss = int(m[4] or 0), int(m[5] or 0), int(m[6] or 0)
         try:
-            return datetime(year, month, day, hh, mm, ss)  # noqa: DTZ001 - local time by design
+            day_only = datetime(year, month, day)  # noqa: DTZ001 - local time by design
+        except ValueError:
+            continue
+        if m[4] is None:
+            for cand in text[m.end() :].split("\n")[:3]:
+                t = _TIME_RE.search(cand)
+                if t is None:
+                    continue
+                g = t.groups()[:3] if t[1] is not None else t.groups()[3:]
+                try:
+                    return day_only.replace(hour=int(g[0]), minute=int(g[1]), second=int(g[2] or 0))
+                except ValueError:
+                    break
+            return day_only
+        try:
+            return datetime(year, month, day, hh, mm, ss)  # noqa: DTZ001
         except ValueError:
             continue
     return None

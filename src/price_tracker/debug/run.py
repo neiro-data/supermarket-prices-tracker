@@ -149,6 +149,8 @@ def trace_lines(
             det = match_detail(raw.strip())
             if det is not None:
                 no = _detail_target(i, det.qty_milli, det.unit_price_cents, matched)
+                if no is None:
+                    status[i] = "ignored"
         key = conf_lines[i] if i < len(conf_lines) else raw
         conf = confs.get(" ".join(key.split()))
         rows.append(

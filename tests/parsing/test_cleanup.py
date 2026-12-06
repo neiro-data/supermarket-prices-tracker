@@ -43,6 +43,7 @@ NEGATIVES = [
     "0,566 kg x 1,99 EUR/kg 1,13 B",
     "Datum: 12.10.26 17:05",
     "POLO 1,99 A",
+    "PFAND 0,25 EUR 0,25 A *",
 ]
 
 

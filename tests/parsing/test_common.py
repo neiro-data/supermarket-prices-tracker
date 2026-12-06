@@ -21,6 +21,8 @@ from price_tracker.parsing.common import (
         ("X -0,30", -30, None),
         ("Rabatt 0,30-", -30, None),
         ("Cola 1,50 l 0,99 A", 99, "A"),
+        ("PFAND 0,25 EURO 0,50 A *", 50, "A"),
+        ("0,50 A*", 50, "A"),
         ("Teuer 1.234,56", None, None),
     ],
 )
@@ -47,6 +49,11 @@ def test_weight_and_qty_regexes() -> None:
         ("Datum: 12.10.26 17:05:09", datetime(2026, 10, 12, 17, 5, 9)),
         ("05.11.2026", datetime(2026, 11, 5)),
         ("99.99.2026 then 01.02.2026", datetime(2026, 2, 1)),
+        ("1.5.2026", datetime(2026, 5, 1)),
+        ("Datum: 14.11.2026\nUhrzeit: 12:44:28 Uhr", datetime(2026, 11, 14, 12, 44, 28)),
+        ("14.11.2026\nx\n12:44:28", datetime(2026, 11, 14, 12, 44, 28)),
+        ("14.11.2026\na\nb\n12:44:28", datetime(2026, 11, 14)),
+        ("14.11.2026\nUhrzeit: 25:00", datetime(2026, 11, 14)),
         ("kein Datum", None),
     ],
 )
@@ -67,6 +74,7 @@ def test_store_address() -> None:
 def test_find_total() -> None:
     assert find_total(["a 1,00", "SUMME EUR 7,65", "SUMME 9,99"]) == (1, 765)
     assert find_total(["zu zahlen 5,29"]) == (0, 529)
+    assert find_total(["x 1,00", "ALDI PREIS 5,96"]) == (1, 596)
     assert find_total(["Summenwert nix"]) is None
 
 

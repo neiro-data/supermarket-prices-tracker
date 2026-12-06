@@ -66,4 +66,8 @@ def test_weighed_item_and_discount_link() -> None:
 
 def test_aldi_quantity_prefix_applies_to_next_item() -> None:
     water = parse_fixture("aldi_sued").lines[0]
-    assert (water.name, water.quantity_milli, water.unit_price_cents) == ("Mineralwasser", 2000, 99)
+    assert (water.name, water.quantity_milli, water.unit_price_cents) == (
+        "Mineralwasser",
+        2000,
+        99,
+    )
