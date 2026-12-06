@@ -111,15 +111,20 @@ def _text_stages(r: DebugReport) -> str:
 
 
 def _trace(r: DebugReport) -> str:
-    head = "<tr><th>#</th><th>text</th><th>status</th><th>line</th><th>ocr conf</th></tr>"
+    head = (
+        "<tr><th>#</th><th>text</th><th>status</th><th>line</th>"
+        "<th>ocr conf</th><th>cleanup</th></tr>"
+    )
     rows: list[str] = []
     for t in r.trace:
         conf = "" if t.ocr_conf is None else f"{t.ocr_conf:.0f}"
         flag = ' class="low"' if t.low_conf else ""
         label = _e(t.status) + (" (low conf)" if t.low_conf else "")
+        fired = r.cleanup_fired[t.idx - 1] if t.idx <= len(r.cleanup_fired) else ()
         rows.append(
             f'<tr class="s-{_e(t.status)}"><td>{t.idx}</td><td><pre>{_e(t.text)}</pre></td>'
-            f"<td>{label}</td><td>{_e(t.line_no)}</td><td{flag}>{conf}</td></tr>"
+            f"<td>{label}</td><td>{_e(t.line_no)}</td><td{flag}>{conf}</td>"
+            f"<td>{_e(', '.join(fired))}</td></tr>"
         )
     return f"<table>{head}{''.join(rows)}</table>"
 

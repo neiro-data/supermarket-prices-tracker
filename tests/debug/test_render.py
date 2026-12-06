@@ -57,3 +57,12 @@ def test_text_report_has_no_images(tmp_path: Path) -> None:
     out = tmp_path / "o"
     render_report(debug_receipt(src, None, text_only=True), out)
     assert [p.name for p in out.iterdir()] == ["index.html"]
+
+
+def test_cleaned_stage_and_rule_rendered(tmp_path: Path) -> None:
+    src = tmp_path / "r.txt"
+    src.write_text("REWE Markt\nMILCH 1, 00 B\nSUMME EUR 1,00\n", encoding="utf-8")
+    html = render_report(debug_receipt(src, None, text_only=True), tmp_path / "o").read_text(
+        "utf-8"
+    )
+    assert "<h3>cleaned</h3>" in html and "decimal_join" in html

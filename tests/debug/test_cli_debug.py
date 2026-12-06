@@ -45,3 +45,11 @@ def test_unsupported_extension(tmp_path: Path) -> None:
     f = tmp_path / "a.docx"
     f.write_text("x")
     assert runner.invoke(app, ["debug", str(f)]).exit_code != 0
+
+
+def test_text_no_clean(tmp_path: Path) -> None:
+    res = runner.invoke(
+        app,
+        ["debug", "--text", "--no-clean", str(FIXTURES / "rewe_ebon.txt"), "--out", str(tmp_path)],
+    )
+    assert res.exit_code == 0, res.output

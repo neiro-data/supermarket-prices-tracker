@@ -38,7 +38,7 @@ uv run ptrack init                      # create data dirs, run migrations, seed
 | --- | --- |
 | `init` | Create data dirs, apply migrations, seed categories and chains |
 | `ingest [PATHS] [--force] [--dry-run]` | Extract text from receipts and store each new file once |
-| `debug PATH [--out DIR] [--open] [--text]` | HTML report of preprocessing stages, OCR boxes, raw text, line trace and parsed lines (no DB writes) |
+| `debug PATH [--out DIR] [--open] [--text] [--no-clean]` | HTML report of preprocessing stages, OCR boxes, raw text, line trace and parsed lines (no DB writes) |
 | `dashboard [--port]` | Serve the read-only Streamlit dashboard |
 | `db status` | List applied migrations |
 | `review list/show/set/line/add-line/delete-line/accept/reparse` | Review and correct parsed receipts |
@@ -58,6 +58,7 @@ Run `uv run ptrack <command> --help` for all options.
 Output goes to `data/debug/<stem>-<timestamp>/` unless `--out` is given.
 Photos are first cropped to the receipt paper (bright, low-saturation region). If no paper is found, or the paper fills the frame (scans, PDF pages), the stage shows `cropped (skipped: <reason>)` and the image is left unchanged.
 `--text file.txt` skips images/OCR and traces a plain-text receipt (handy for fixtures).
+For OCR output (and `--text` input) the report shows a `cleaned` text stage next to `raw`, and the line trace lists which cleanup rules fired per line. The parser sees the cleaned text; `raw_text` in the DB is never changed and PDF text layers are not cleaned. `--no-clean` skips cleanup.
 Box colours are confidence bands: green >= 80, amber 60-79, red < 60.
 
 ## Enrichment (Open Food Facts)

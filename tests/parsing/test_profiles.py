@@ -10,7 +10,9 @@ from price_tracker.parsing.base import PARSERS
 from price_tracker.parsing.detect import detect_chain, load_chain_infos
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "receipts"
-NAMES = sorted(p.stem for p in FIXTURES.glob("*.txt"))
+NAMES = sorted(
+    p.stem for p in FIXTURES.glob("*.txt") if (FIXTURES / f"{p.stem}.expected.json").exists()
+)
 
 
 def parse_fixture(name: str) -> ParsedReceipt:

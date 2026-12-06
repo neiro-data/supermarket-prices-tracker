@@ -13,6 +13,7 @@ from price_tracker.ingest.extract import IMAGE_EXTS, PDF_EXTS, load_image
 from price_tracker.ingest.ocr import OcrEngine, OcrResult, OcrWord
 from price_tracker.ingest.pdf import extract_text_layer, has_usable_text, render_pages
 from price_tracker.ingest.preprocess import Stage, preprocess_steps
+from price_tracker.parsing.cleanup import clean_ocr_text_traced, should_clean
 from price_tracker.parsing.common import find_total, trailing_price
 from price_tracker.parsing.engine import item_section_end, match_detail
 from price_tracker.parsing.pipeline import ParseOutcome, parse_text
@@ -66,6 +67,7 @@ class DebugReport:
     ocr_confidence: float | None
     outcome: ParseOutcome
     trace: tuple[TraceRow, ...]
+    cleanup_fired: tuple[tuple[str, ...], ...] = ()
 
     @property
     def lines_sum(self) -> int | None:
@@ -101,7 +103,10 @@ def _detail_target(
 
 
 def trace_lines(
-    text: str, parsed: ParsedReceipt | None, words: Sequence[OcrWord] = ()
+    text: str,
+    parsed: ParsedReceipt | None,
+    words: Sequence[OcrWord] = (),
+    conf_text: str | None = None,
 ) -> tuple[TraceRow, ...]:
     """Classify every text line the way the parser sees it."""
     lines = text.splitlines()
@@ -109,6 +114,7 @@ def trace_lines(
     end = item_section_end(lines, total)
     plines = parsed.lines if parsed else ()
     confs = _line_confidences(words)
+    conf_lines = conf_text.splitlines() if conf_text is not None else lines
     j = 0
     matched: list[tuple[int, ParsedLine]] = []
     status: list[TraceStatus] = []
@@ -143,7 +149,8 @@ def trace_lines(
             det = match_detail(raw.strip())
             if det is not None:
                 no = _detail_target(i, det.qty_milli, det.unit_price_cents, matched)
-        conf = confs.get(" ".join(raw.split()))
+        key = conf_lines[i] if i < len(conf_lines) else raw
+        conf = confs.get(" ".join(key.split()))
         rows.append(
             TraceRow(
                 i + 1,
@@ -163,7 +170,9 @@ def _ocr_page(index: int, img: Image.Image, engine: OcrEngine) -> PageDebug:
     return PageDebug(index, stages, res)
 
 
-def debug_receipt(path: Path, engine: OcrEngine | None, *, text_only: bool = False) -> DebugReport:
+def debug_receipt(
+    path: Path, engine: OcrEngine | None, *, text_only: bool = False, clean: bool = True
+) -> DebugReport:
     """Extract (or read) text from `path`, parse it and build a line trace. No DB, no writes."""
     pages: list[PageDebug] = []
     method: Literal["text", "text_layer", "ocr"]
@@ -192,14 +201,21 @@ def debug_receipt(path: Path, engine: OcrEngine | None, *, text_only: bool = Fal
             results = [p.ocr for p in pages if p.ocr is not None]
             text = "\n".join(r.text for r in results)
             conf = fmean(r.mean_confidence for r in results) if results else 0.0
-    outcome = parse_text(text, conf)
+    stages: tuple[tuple[str, str], ...] = (("raw", text),)
+    fired: tuple[tuple[str, ...], ...] = ()
+    parsed_text = text
+    if clean and should_clean(method):
+        parsed_text, fired = clean_ocr_text_traced(text)
+        stages = (("raw", text), ("cleaned", parsed_text))
+    outcome = parse_text(parsed_text, conf)
     words = [replace(w, page=p.index) for p in pages if p.ocr is not None for w in p.ocr.words]
     return DebugReport(
         source=path,
         method=method,
         pages=tuple(pages),
-        text_stages=(("raw", text),),
+        text_stages=stages,
         ocr_confidence=conf,
         outcome=outcome,
-        trace=trace_lines(text, outcome.parsed, words),
+        trace=trace_lines(parsed_text, outcome.parsed, words, conf_text=text),
+        cleanup_fired=fired,
     )
