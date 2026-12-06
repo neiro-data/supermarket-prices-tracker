@@ -55,3 +55,44 @@ def test_unsupported_ext(tmp_path: Path) -> None:
     f.write_text("x")
     with pytest.raises(ValueError):
         debug_receipt(f, None)
+
+
+NOISY = "REWE\nMILCH O,41 A\nSUMME EUR 0, 41\n"
+
+
+class NoisyEngine:
+    def image_to_text(self, img: Image.Image) -> OcrResult:
+        return OcrResult(NOISY, 80.0, (OcrWord("O,41", 30, 5, 5, 40, 20, 1, 1, 1, 2),))
+
+
+def test_cleaned_stage_and_trace(tmp_path: Path) -> None:
+    rep = debug_receipt(_png(tmp_path), NoisyEngine())
+    assert [n for n, _ in rep.text_stages] == ["raw", "cleaned"]
+    assert "o_for_zero" in rep.cleanup_fired[1]
+    assert "decimal_join" in rep.cleanup_fired[2]
+    assert rep.trace[1].text == "MILCH 0,41 A"
+
+
+def test_trace_conf_uses_raw_line() -> None:
+    from price_tracker.debug.run import trace_lines
+
+    words = (OcrWord("x", 30, 0, 0, 1, 1, 1, 1, 1, 1),)
+    rows = trace_lines("a\nb", None, words, conf_text="a\nb")
+    assert len(rows) == 2
+
+
+def test_text_layer_not_cleaned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pdf = tmp_path / "x.pdf"
+    pdf.write_bytes(b"")
+    monkeypatch.setattr(run, "extract_text_layer", lambda p: [NOISY])
+    monkeypatch.setattr(run, "has_usable_text", lambda pages: True)
+    rep = debug_receipt(pdf, None)
+    assert [n for n, _ in rep.text_stages] == ["raw"] and rep.cleanup_fired == ()
+
+
+def test_no_clean(tmp_path: Path) -> None:
+    f = tmp_path / "n.txt"
+    f.write_text(NOISY, encoding="utf-8")
+    assert [n for n, _ in debug_receipt(f, None, text_only=True).text_stages] == ["raw", "cleaned"]
+    rep = debug_receipt(f, None, text_only=True, clean=False)
+    assert [n for n, _ in rep.text_stages] == ["raw"]

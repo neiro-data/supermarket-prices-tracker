@@ -145,6 +145,7 @@ def debug(
     out: Annotated[Path | None, typer.Option("--out", help="Report directory.")] = None,
     open_browser: Annotated[bool, typer.Option("--open", help="Open the report.")] = False,
     text: Annotated[bool, typer.Option("--text", help="Treat PATH as raw text (no OCR).")] = False,
+    no_clean: Annotated[bool, typer.Option("--no-clean", help="Skip OCR text cleanup.")] = False,
 ) -> None:
     """Write an HTML report of preprocessing, OCR and parsing for one file (no DB writes)."""
     if not text and path.suffix.lower() not in SUPPORTED_EXTS:
@@ -152,7 +153,7 @@ def debug(
     settings = load_settings()
     out_dir = out or settings.data_dir / "debug" / f"{path.stem}-{datetime.now():%Y%m%d-%H%M%S}"
     engine = None if text else TesseractEngine(settings.tesseract_cmd)
-    report = debug_receipt(path, engine, text_only=text)
+    report = debug_receipt(path, engine, text_only=text, clean=not no_clean)
     index = render_report(report, out_dir)
     console.print(str(index), markup=False, soft_wrap=True)
     p = report.outcome.parsed
