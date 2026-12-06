@@ -22,11 +22,28 @@ def db(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     conn.close()
 
 
+_INBOX = Path(__file__).resolve().parents[1] / "data" / "inbox"
+_IMG_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic"}
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Auto-skip `tesseract`-marked tests when the binary is absent."""
-    if shutil.which("tesseract") is not None:
-        return
-    skip = pytest.mark.skip(reason="tesseract binary not installed")
-    for item in items:
-        if "tesseract" in item.keywords:
-            item.add_marker(skip)
+    """Auto-skip `tesseract` / `local_receipts` tests when their prerequisites are absent."""
+    checks = [
+        (
+            "tesseract",
+            shutil.which("tesseract") is not None,
+            "tesseract binary not installed",
+        ),
+        (
+            "local_receipts",
+            _INBOX.is_dir() and any(p.suffix.lower() in _IMG_SUFFIXES for p in _INBOX.iterdir()),
+            "no photos in data/inbox/",
+        ),
+    ]
+    for keyword, available, reason in checks:
+        if available:
+            continue
+        skip = pytest.mark.skip(reason=reason)
+        for item in items:
+            if keyword in item.keywords:
+                item.add_marker(skip)

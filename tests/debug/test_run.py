@@ -26,7 +26,7 @@ def _png(tmp_path: Path) -> Path:
 
 def test_image_ocr(tmp_path: Path) -> None:
     rep = debug_receipt(_png(tmp_path), FakeEngine())
-    assert rep.method == "ocr" and len(rep.pages) == 1 and len(rep.pages[0].stages) == 4
+    assert rep.method == "ocr" and len(rep.pages) == 1 and len(rep.pages[0].stages) == 6
     assert rep.outcome.parsed == parse_fixture("rewe_ebon")
     assert rep.ocr_confidence == 88.0
 

@@ -36,8 +36,10 @@ def test_ocr_files_only_under_out_dir(tmp_path: Path) -> None:
     assert all(out == p or out in p.parents for p in created)
     names = {p.name for p in out.iterdir()}
     assert {"index.html", "p1-ocr-boxes.png", "p1-stage-01-original-gray.png"} <= names
-    assert any(n.startswith("p1-stage-03-deskewed") for n in names)
-    assert "p1-stage-04-binarized.png" in names
+    assert "p1-stage-02-paper-mask.png" in names
+    assert any(n.startswith("p1-stage-03-cropped") for n in names)
+    assert any(n.startswith("p1-stage-05-deskewed") for n in names)
+    assert "p1-stage-06-binarized.png" in names
 
 
 def test_source_name_and_reason_escaped(tmp_path: Path) -> None:
