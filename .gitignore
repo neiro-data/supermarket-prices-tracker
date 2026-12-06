@@ -38,3 +38,6 @@ claude_interaction_steps.md
 # Project data
 /data/
 *.db
+
+# Private real receipts (never committed)
+tests/fixtures/local/
