@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 
 from price_tracker.domain.models import LineType, ParsedReceipt, Unit
+from price_tracker.parsing.cleanup import clean_ocr_text, should_clean
 from price_tracker.parsing.pipeline import parse_text
 from price_tracker.products.matching import auto_match_all
 from price_tracker.products.normalize import identity_key
@@ -85,11 +86,15 @@ def _store_id(conn: sqlite3.Connection, chain_id: int | None, p: ParsedReceipt) 
 def parse_source_file(conn: sqlite3.Connection, source_file_id: int) -> int:
     """Parse stored raw text into a receipt (replacing lines if it exists); return receipt id."""
     src = conn.execute(
-        "SELECT raw_text, ocr_confidence FROM source_file WHERE id = ?", (source_file_id,)
+        "SELECT raw_text, ocr_confidence, extraction_method FROM source_file WHERE id = ?",
+        (source_file_id,),
     ).fetchone()
     if src is None:
         raise ValueError(f"no source_file {source_file_id}")
-    outcome = parse_text(src["raw_text"], src["ocr_confidence"])
+    text = src["raw_text"]
+    if should_clean(src["extraction_method"]):
+        text = clean_ocr_text(text)
+    outcome = parse_text(text, src["ocr_confidence"])
     if outcome.failure is not None:
         logger.warning("parse failed for source_file %s: %s", source_file_id, outcome.failure)
     found, profile, parsed = outcome.found, outcome.profile, outcome.parsed
