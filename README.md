@@ -56,6 +56,7 @@ Run `uv run ptrack <command> --help` for all options.
 
 `uv run ptrack debug receipt.jpg --open` writes an HTML report (preprocessing stages, OCR boxes, raw text, line trace, parsed lines) without touching the DB.
 Output goes to `data/debug/<stem>-<timestamp>/` unless `--out` is given.
+Photos are first cropped to the receipt paper (bright, low-saturation region). If no paper is found, or the paper fills the frame (scans, PDF pages), the stage shows `cropped (skipped: <reason>)` and the image is left unchanged.
 `--text file.txt` skips images/OCR and traces a plain-text receipt (handy for fixtures).
 Box colours are confidence bands: green >= 80, amber 60-79, red < 60.
 
