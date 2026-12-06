@@ -22,11 +22,11 @@ def test_rewe_trace() -> None:
     assert r["Geg. Mastercard 7,65"].status == "after_stop"
 
 
-def test_aldi_details_resolve_to_following_item() -> None:
+def test_aldi_details_resolve_per_kind_direction() -> None:
     r = _rows("aldi_sued")
     assert r["2 x 0,99"].status == "detail"
-    assert r["2 x 0,99"].line_no == r["Mineralwasser 1,98 B"].line_no
-    assert r["0,350 kg x 3,98 EUR/kg"].line_no == r["Hackfleisch 1,39 B"].line_no
+    assert r["2 x 0,99"].line_no == r["100001 Mineralwasser 1,98 B"].line_no
+    assert r["0,350 kg x 3,98 EUR/kg"].line_no == r["100003 Hackfleisch 1,39 B"].line_no
 
 
 def test_low_confidence_flag() -> None:

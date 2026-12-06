@@ -25,9 +25,10 @@ from price_tracker.parsing.common import (
 
 @dataclass(frozen=True, slots=True)
 class ProfileOptions:
-    """Where a quantity/weight detail line sits relative to its item line."""
+    """Where weight / quantity detail lines sit relative to their item line."""
 
-    detail: Literal["after", "before"] = "after"
+    weight_detail: Literal["after", "before"] = "after"
+    qty_detail: Literal["after", "before"] = "after"
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +36,7 @@ class _Detail:
     qty_milli: int
     unit: Unit
     unit_price_cents: int
+    kind: Literal["weight", "qty"]
     rest: str  # line text without the matched detail
 
 
@@ -42,13 +44,16 @@ def match_detail(text: str) -> _Detail | None:
     m = WEIGHT_RE.search(text)
     if m is not None:
         qty = int(m.group(1).replace(",", ""))
-        return _Detail(qty, Unit.KG, parse_eur(m.group(2)), (text[: m.start()] + text[m.end() :]))
+        return _Detail(
+            qty, Unit.KG, parse_eur(m.group(2)), "weight", (text[: m.start()] + text[m.end() :])
+        )
     m = QTY_RE.search(text)
     if m is not None:
         return _Detail(
             int(m.group(1)) * 1000,
             Unit.PC,
             parse_eur(m.group(2)),
+            "qty",
             text[: m.start()] + text[m.end() :],
         )
     return None
@@ -119,11 +124,13 @@ def parse_receipt(
                 name = pending_name or det.rest[: price.start].strip() or "?"
                 add(raw, name, price.cents, price.vat_code, det)
                 pending_name = None
-            elif options.detail == "before":
+            elif (
+                options.weight_detail if det.kind == "weight" else options.qty_detail
+            ) == "before":
                 pending_detail = det
-            elif last_item is not None:
-                prev = parsed[last_item]
-                parsed[last_item] = replace(
+            elif parsed and parsed[-1].line_type is LineType.ITEM:
+                prev = parsed[-1]
+                parsed[-1] = replace(
                     prev,
                     quantity_milli=det.qty_milli,
                     quantity_unit=det.unit,
