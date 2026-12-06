@@ -3,6 +3,8 @@
 import os
 import subprocess  # noqa: S404  # fixed argv, no shell
 import sys
+import webbrowser
+from datetime import datetime
 from importlib import resources
 from pathlib import Path
 from typing import Annotated
@@ -16,6 +18,8 @@ from price_tracker.config import load_settings
 from price_tracker.db.connection import connect
 from price_tracker.db.migrate import apply_migrations
 from price_tracker.db.seed import seed_categories, seed_chains
+from price_tracker.debug.render import render_report
+from price_tracker.debug.run import debug_receipt
 from price_tracker.enrich.cli import enrich_app
 from price_tracker.ingest.extract import SUPPORTED_EXTS
 from price_tracker.ingest.ocr import TesseractEngine
@@ -133,6 +137,36 @@ def ingest(
     finally:
         conn.close()
     console.print(" ".join(f"{o.value}={n}" for o, n in counts.items()))
+
+
+@app.command()
+def debug(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Receipt file.")],
+    out: Annotated[Path | None, typer.Option("--out", help="Report directory.")] = None,
+    open_browser: Annotated[bool, typer.Option("--open", help="Open the report.")] = False,
+    text: Annotated[bool, typer.Option("--text", help="Treat PATH as raw text (no OCR).")] = False,
+) -> None:
+    """Write an HTML report of preprocessing, OCR and parsing for one file (no DB writes)."""
+    if not text and path.suffix.lower() not in SUPPORTED_EXTS:
+        raise typer.BadParameter(f"unsupported file type: {path.suffix!r}", param_hint="PATH")
+    settings = load_settings()
+    out_dir = out or settings.data_dir / "debug" / f"{path.stem}-{datetime.now():%Y%m%d-%H%M%S}"
+    engine = None if text else TesseractEngine(settings.tesseract_cmd)
+    report = debug_receipt(path, engine, text_only=text)
+    index = render_report(report, out_dir)
+    console.print(str(index), markup=False, soft_wrap=True)
+    p = report.outcome.parsed
+    conf = "n/a" if report.ocr_confidence is None else f"{report.ocr_confidence:.1f}"
+    total = p.total_cents if p else None
+    line = (
+        f"status={report.outcome.status.value} total={total} "
+        f"lines_sum={report.lines_sum} ocr_conf={conf}"
+    )
+    if report.outcome.reason:
+        line += f" reason={report.outcome.reason}"
+    console.print(line, markup=False, soft_wrap=True)
+    if open_browser:
+        webbrowser.open(index.resolve().as_uri())
 
 
 @app.command()

@@ -1,18 +1,55 @@
 """OCR engines."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import pytesseract
 from PIL import Image
 
 
 @dataclass(frozen=True, slots=True)
+class OcrWord:
+    """One recognised word with its bounding box and Tesseract layout ids."""
+
+    text: str
+    conf: float
+    left: int
+    top: int
+    width: int
+    height: int
+    page: int
+    block: int
+    par: int
+    line: int
+
+
+@dataclass(frozen=True, slots=True)
 class OcrResult:
-    """OCR text and mean word confidence (0-100)."""
+    """OCR text, mean word confidence (0-100) and word boxes."""
 
     text: str
     mean_confidence: float
+    words: tuple[OcrWord, ...] = ()
+
+
+def _words_from_data(data: dict[str, list[Any]]) -> tuple[OcrWord, ...]:
+    """Words with non-blank text and confidence >= 0 from `image_to_data` output."""
+    return tuple(
+        OcrWord(
+            text=str(data["text"][i]),
+            conf=float(data["conf"][i]),
+            left=int(data["left"][i]),
+            top=int(data["top"][i]),
+            width=int(data["width"][i]),
+            height=int(data["height"][i]),
+            page=int(data["page_num"][i]),
+            block=int(data["block_num"][i]),
+            par=int(data["par_num"][i]),
+            line=int(data["line_num"][i]),
+        )
+        for i in range(len(data["text"]))
+        if str(data["text"][i]).strip() and float(data["conf"][i]) >= 0
+    )
 
 
 class OcrEngine(Protocol):
@@ -53,10 +90,6 @@ class TesseractEngine:
         data = pytesseract.image_to_data(
             img, lang="deu+eng", config=cfg, output_type=pytesseract.Output.DICT
         )
-        confs = [
-            float(c)
-            for c, t in zip(data["conf"], data["text"], strict=True)
-            if str(t).strip() and float(c) >= 0
-        ]
-        mean = sum(confs) / len(confs) if confs else 0.0
-        return OcrResult(text=text, mean_confidence=mean)
+        words = _words_from_data(data)
+        mean = sum(w.conf for w in words) / len(words) if words else 0.0
+        return OcrResult(text=text, mean_confidence=mean, words=words)

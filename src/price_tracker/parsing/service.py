@@ -6,11 +6,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from price_tracker.domain.models import LineType, ParsedReceipt, ReceiptStatus, Unit
-from price_tracker.parsing import profiles as _profiles  # noqa: F401  (registers profiles)
-from price_tracker.parsing.base import PARSERS
-from price_tracker.parsing.detect import ChainInfo, detect_chain, load_chain_infos
-from price_tracker.parsing.validate import assess
+from price_tracker.domain.models import LineType, ParsedReceipt, Unit
+from price_tracker.parsing.pipeline import parse_text
 from price_tracker.products.matching import auto_match_all
 from price_tracker.products.normalize import identity_key
 from price_tracker.products.units import parse_pack_size
@@ -92,18 +89,11 @@ def parse_source_file(conn: sqlite3.Connection, source_file_id: int) -> int:
     ).fetchone()
     if src is None:
         raise ValueError(f"no source_file {source_file_id}")
-    chains = load_chain_infos()
-    found: ChainInfo | None = detect_chain(src["raw_text"], chains)
-    profile = found.parser_profile if found else "generic"
-    parsed: ParsedReceipt | None = None
-    failure: str | None = None
-    try:
-        parsed = PARSERS[profile].parse(src["raw_text"], found.code if found else None)
-        status, reason = assess(parsed, src["ocr_confidence"])
-    except Exception as e:  # noqa: BLE001 - a parser bug must not lose the ingested file
-        logger.warning("parse failed for source_file %s: %s", source_file_id, e)
-        failure = f"parser error: {e}"
-        status, reason = ReceiptStatus.FAILED, failure
+    outcome = parse_text(src["raw_text"], src["ocr_confidence"])
+    if outcome.failure is not None:
+        logger.warning("parse failed for source_file %s: %s", source_file_id, outcome.failure)
+    found, profile, parsed = outcome.found, outcome.profile, outcome.parsed
+    status, reason = outcome.status, outcome.reason
     now = now_utc()
     with transaction(conn):
         chain_id = _chain_id(conn, found.code if found else None)

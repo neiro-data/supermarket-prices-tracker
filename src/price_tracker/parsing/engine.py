@@ -38,7 +38,7 @@ class _Detail:
     rest: str  # line text without the matched detail
 
 
-def _match_detail(text: str) -> _Detail | None:
+def match_detail(text: str) -> _Detail | None:
     m = WEIGHT_RE.search(text)
     if m is not None:
         qty = int(m.group(1).replace(",", ""))
@@ -54,12 +54,8 @@ def _match_detail(text: str) -> _Detail | None:
     return None
 
 
-def parse_receipt(
-    text: str, chain_code: str | None, profile: str, options: ProfileOptions
-) -> ParsedReceipt:
-    """Parse receipt text into items, discounts and deposits plus header metadata."""
-    lines = text.splitlines()
-    total = find_total(lines)
+def item_section_end(lines: list[str], total: tuple[int, int] | None) -> int:
+    """Index of the first line after the item section (stop line or total line)."""
     end = len(lines)
     for i, ln in enumerate(lines):
         if is_stop_line(ln):
@@ -67,6 +63,16 @@ def parse_receipt(
             break
     if total is not None:
         end = min(end, total[0])
+    return end
+
+
+def parse_receipt(
+    text: str, chain_code: str | None, profile: str, options: ProfileOptions
+) -> ParsedReceipt:
+    """Parse receipt text into items, discounts and deposits plus header metadata."""
+    lines = text.splitlines()
+    total = find_total(lines)
+    end = item_section_end(lines, total)
 
     parsed: list[ParsedLine] = []
     pending_name: str | None = None
@@ -106,7 +112,7 @@ def parse_receipt(
         s = raw.strip()
         if not s:
             continue
-        det = _match_detail(s)
+        det = match_detail(s)
         if det is not None:
             price = trailing_price(det.rest)
             if price is not None:  # detail + total on one line (name on previous line)
