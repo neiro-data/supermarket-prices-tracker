@@ -7,7 +7,7 @@
   "lines": [
     {
       "type": "item",
-      "name": "100001 Mineralwasser",
+      "name": "Mineralwasser",
       "qty_milli": 2000,
       "unit": "pc",
       "unit_price_cents": 99,
@@ -16,7 +16,7 @@
     },
     {
       "type": "item",
-      "name": "100002 Butter",
+      "name": "Butter",
       "qty_milli": 1000,
       "unit": "pc",
       "unit_price_cents": null,
@@ -25,7 +25,7 @@
     },
     {
       "type": "item",
-      "name": "100003 Hackfleisch",
+      "name": "Hackfleisch",
       "qty_milli": 350,
       "unit": "kg",
       "unit_price_cents": 398,

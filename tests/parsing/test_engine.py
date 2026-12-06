@@ -32,3 +32,28 @@ def test_after_detail_under_deposit_is_ignored() -> None:
     item, deposit = p.lines
     assert deposit.line_type is LineType.DEPOSIT and deposit.line_total_cents == 50
     assert item.unit_price_cents is None and item.quantity_milli == 1000
+
+
+def _aldi(text: str):  # type: ignore[no-untyped-def]
+    from price_tracker.parsing.profiles.aldi import AldiParser
+
+    return AldiParser().parse(text, "aldi_sued")
+
+
+def test_aldi_article_number_split() -> None:
+    p = _aldi("100004 Möhren 0,99 A\nALDI PREIS 0,99\n")
+    assert (p.lines[0].article_no, p.lines[0].name) == ("100004", "Möhren")
+    assert p.lines[0].raw_text == "100004 Möhren 0,99 A"
+
+
+def test_aldi_article_count_mismatch_warns() -> None:
+    p = _aldi("100004 Möhren 0,99 A\n5 Artikel\nALDI PREIS 0,99\n")
+    assert "article count 5 differs from 1 items" in p.warnings
+    ok = _aldi("100004 Möhren 0,99 A\n1 Artikel\nALDI PREIS 0,99\n")
+    assert not any("article count" in w for w in ok.warnings)
+
+
+def test_aldi_sued_fixture_has_no_warnings() -> None:
+    from tests.parsing.test_profiles import parse_fixture
+
+    assert parse_fixture("aldi_sued").warnings == ()
