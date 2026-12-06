@@ -66,5 +66,6 @@ testpaths = ["tests"]
 markers = [
     "tesseract: needs tesseract binary",
     "network: needs internet",
+    "local_receipts: needs private photos in data/inbox/",
 ]
 addopts = "-m 'not network'"
