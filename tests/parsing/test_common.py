@@ -49,6 +49,11 @@ def test_weight_and_qty_regexes() -> None:
         ("Datum: 12.10.26 17:05:09", datetime(2026, 10, 12, 17, 5, 9)),
         ("05.11.2026", datetime(2026, 11, 5)),
         ("99.99.2026 then 01.02.2026", datetime(2026, 2, 1)),
+        ("1.5.2026", datetime(2026, 5, 1)),
+        ("Datum: 14.11.2026\nUhrzeit: 12:44:28 Uhr", datetime(2026, 11, 14, 12, 44, 28)),
+        ("14.11.2026\nx\n12:44:28", datetime(2026, 11, 14, 12, 44, 28)),
+        ("14.11.2026\na\nb\n12:44:28", datetime(2026, 11, 14)),
+        ("14.11.2026\nUhrzeit: 25:00", datetime(2026, 11, 14)),
         ("kein Datum", None),
     ],
 )
