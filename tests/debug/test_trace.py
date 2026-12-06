@@ -59,3 +59,12 @@ def test_unparsed_price_line_is_unmatched() -> None:
 def test_no_words_means_no_confidence() -> None:
     rows = _rows("rewe_ebon")
     assert all(r.ocr_conf is None and not r.low_conf for r in rows.values())
+
+
+def test_rewe_layout_trace() -> None:
+    rows = list(_rows("rewe_layout").values())
+    deposit_detail = next(r for r in rows if r.text == "2 Stk x 0,25")
+    assert deposit_detail.status == "ignored" and deposit_detail.line_no is None
+    r = _rows("rewe_layout")
+    assert r["2 Stk x 1,59"].status == "detail"
+    assert r["2 Stk x 1,59"].line_no == r["TESTSAFT 0,33 3,18 B"].line_no

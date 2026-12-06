@@ -1,0 +1,16 @@
+REWE Markt GmbH
+Teststr. 7
+70173 Stuttgart
+EUR
+TESTSAFT 0,33 3,18 B
+2 Stk x 1,59
+BROT 1,49 B
+PFAND 0,25 EUR 0,50 A *
+2 Stk x 0,25
+PFAND 0,25 EUR 0,25 A *
+PFAND 0,25 EUR 0,25 A *
+------------------------------------
+SUMME EUR 5,67
+Geg. Mastercard 5,67
+Datum: 14.11.2026
+Uhrzeit: 12:44:28 Uhr
