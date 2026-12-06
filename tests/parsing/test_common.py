@@ -21,6 +21,8 @@ from price_tracker.parsing.common import (
         ("X -0,30", -30, None),
         ("Rabatt 0,30-", -30, None),
         ("Cola 1,50 l 0,99 A", 99, "A"),
+        ("PFAND 0,25 EURO 0,50 A *", 50, "A"),
+        ("0,50 A*", 50, "A"),
         ("Teuer 1.234,56", None, None),
     ],
 )
@@ -67,6 +69,7 @@ def test_store_address() -> None:
 def test_find_total() -> None:
     assert find_total(["a 1,00", "SUMME EUR 7,65", "SUMME 9,99"]) == (1, 765)
     assert find_total(["zu zahlen 5,29"]) == (0, 529)
+    assert find_total(["x 1,00", "ALDI PREIS 5,96"]) == (1, 596)
     assert find_total(["Summenwert nix"]) is None
 
 

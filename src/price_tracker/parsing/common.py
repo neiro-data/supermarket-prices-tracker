@@ -7,7 +7,7 @@ from datetime import datetime
 from price_tracker.domain.models import LineType, ParsedStore
 from price_tracker.domain.money import parse_eur
 
-PRICE_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2})(-?)\s*([A-Z*]{0,2})$")
+PRICE_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2})(-?)\s*([A-Z]{0,2})\s*\*?$")
 WEIGHT_RE = re.compile(r"(\d+,\d{3})\s*kg\s*x\s*(\d+,\d{2})\s*(?:EUR|€)?\s*/\s*kg", re.IGNORECASE)
 QTY_RE = re.compile(r"(?<![\d,])(\d+)\s*(?:Stk|St\.?)?\s*x\s*(\d+,\d{2})", re.IGNORECASE)
 _DATE_RE = re.compile(
@@ -15,7 +15,7 @@ _DATE_RE = re.compile(
 )
 _POSTAL_RE = re.compile(r"^\s*(\d{5})\s+(\S.*?)\s*$")
 _TOTAL_RE = re.compile(
-    r"^\s*(?:summe|zu zahlen|gesamtbetrag|total)\b.*?(\d{1,5},\d{2})\s*(?:eur|€)?\s*$",
+    r"^\s*(?:summe|zu zahlen|gesamtbetrag|total|aldi preis)\b.*?(\d{1,5},\d{2})\s*(?:eur|€)?\s*$",
     re.IGNORECASE,
 )
 _STOP_RE = re.compile(
