@@ -38,6 +38,7 @@ uv run ptrack init                      # create data dirs, run migrations, seed
 | --- | --- |
 | `init` | Create data dirs, apply migrations, seed categories and chains |
 | `ingest [PATHS] [--force] [--dry-run]` | Extract text from receipts and store each new file once |
+| `debug PATH [--out DIR] [--open] [--text]` | HTML report of preprocessing stages, OCR boxes, raw text, line trace and parsed lines (no DB writes) |
 | `dashboard [--port]` | Serve the read-only Streamlit dashboard |
 | `db status` | List applied migrations |
 | `review list/show/set/line/add-line/delete-line/accept/reparse` | Review and correct parsed receipts |
@@ -50,6 +51,13 @@ uv run ptrack init                      # create data dirs, run migrations, seed
 | `enrich run [--limit]` / `enrich show EAN` | Open Food Facts lookup (network); fills missing pack size, suggests a name |
 
 Run `uv run ptrack <command> --help` for all options.
+
+## Debugging OCR
+
+`uv run ptrack debug receipt.jpg --open` writes an HTML report (preprocessing stages, OCR boxes, raw text, line trace, parsed lines) without touching the DB.
+Output goes to `data/debug/<stem>-<timestamp>/` unless `--out` is given.
+`--text file.txt` skips images/OCR and traces a plain-text receipt (handy for fixtures).
+Box colours are confidence bands: green >= 80, amber 60-79, red < 60.
 
 ## Enrichment (Open Food Facts)
 
