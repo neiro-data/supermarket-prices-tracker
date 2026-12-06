@@ -1,6 +1,6 @@
 """Image preprocessing for OCR: grayscale, deskew, adaptive threshold, upscale."""
 
-from typing import cast
+from typing import NamedTuple, cast
 
 import cv2
 import numpy as np
@@ -10,6 +10,13 @@ from PIL import Image
 _MAX_SKEW_DEG = 15.0
 
 Gray = NDArray[np.uint8]  # cv2 stubs return wider dtypes; casts below keep mypy strict
+
+
+class Stage(NamedTuple):
+    """A named intermediate image of the preprocessing pipeline."""
+
+    name: str
+    image: Gray
 
 
 def to_grayscale(img: Image.Image) -> Gray:
@@ -32,9 +39,9 @@ def estimate_skew(gray: Gray) -> float:
     return max(-_MAX_SKEW_DEG, min(_MAX_SKEW_DEG, angle))
 
 
-def deskew(gray: Gray) -> Gray:
-    """Rotate the image to remove skew (white fill)."""
-    angle = estimate_skew(gray)
+def deskew(gray: Gray, angle: float | None = None) -> Gray:
+    """Rotate the image to remove skew (white fill); estimate the angle if not given."""
+    angle = estimate_skew(gray) if angle is None else angle
     if abs(angle) < 0.1:
         return gray
     h, w = gray.shape
@@ -63,7 +70,20 @@ def upscale_if_small(gray: Gray, min_height: int = 2000) -> Gray:
     return cast(Gray, out)
 
 
+def preprocess_steps(img: Image.Image) -> list[Stage]:
+    """Full pipeline, returning every intermediate stage (last one is the binarized image)."""
+    original = to_grayscale(img)
+    upscaled = upscale_if_small(original)
+    angle = estimate_skew(upscaled)
+    deskewed = deskew(upscaled, angle)
+    return [
+        Stage("original_gray", original),
+        Stage("upscaled", upscaled),
+        Stage(f"deskewed ({angle:+.1f}°)", deskewed),
+        Stage("binarized", binarize(deskewed)),
+    ]
+
+
 def preprocess(img: Image.Image) -> Image.Image:
     """Full pipeline: grayscale -> upscale -> deskew -> binarize."""
-    gray = upscale_if_small(to_grayscale(img))
-    return Image.fromarray(binarize(deskew(gray)))
+    return Image.fromarray(preprocess_steps(img)[-1].image)

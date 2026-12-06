@@ -39,3 +39,17 @@ def test_upscale_if_small() -> None:
 def test_preprocess_returns_binary_image() -> None:
     out = preprocess(_bar(3.0).convert("RGB"))
     assert set(np.unique(np.asarray(out))) <= {0, 255}
+
+
+def test_preprocess_steps_stages_and_equality() -> None:
+    from price_tracker.ingest.preprocess import preprocess_steps
+
+    img = _bar(7.0)
+    steps = preprocess_steps(img)
+    assert len(steps) == 4
+    names = [s.name for s in steps]
+    assert names[0] == "original_gray"
+    assert names[1] == "upscaled"
+    assert names[2].startswith("deskewed (")
+    assert names[3] == "binarized"
+    assert np.array_equal(steps[-1].image, np.asarray(preprocess(img)))

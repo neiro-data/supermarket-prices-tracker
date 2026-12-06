@@ -39,6 +39,12 @@ def _ocr_images(images: list[Image.Image], engine: OcrEngine) -> tuple[str, floa
     return "\n".join(texts), (sum(confs) / len(confs) if confs else 0.0)
 
 
+def load_image(path: Path) -> Image.Image:
+    """Open an image, apply EXIF orientation and convert to RGB."""
+    with Image.open(path) as raw:
+        return ImageOps.exif_transpose(raw).convert("RGB")
+
+
 def extract(path: Path, engine: OcrEngine) -> Extraction:
     """Text layer first for PDFs, else render + preprocess + OCR; images go straight to OCR."""
     ext = path.suffix.lower()
@@ -50,8 +56,6 @@ def extract(path: Path, engine: OcrEngine) -> Extraction:
         text, conf = _ocr_images(images, engine)
         return Extraction(text, "ocr", conf, len(images), "pdf")
     if ext in IMAGE_EXTS:
-        with Image.open(path) as raw:
-            img = ImageOps.exif_transpose(raw).convert("RGB")
-        text, conf = _ocr_images([img], engine)
+        text, conf = _ocr_images([load_image(path)], engine)
         return Extraction(text, "ocr", conf, 1, "image")
     raise ValueError(f"unsupported file type: {path.suffix!r}")
