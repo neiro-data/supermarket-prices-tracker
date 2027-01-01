@@ -21,6 +21,7 @@ from price_tracker.parsing.service import (
     transaction,
 )
 from price_tracker.parsing.validate import assess
+from price_tracker.products.matching import backfill_base_quantities
 
 review_app = typer.Typer(help="Review and correct parsed receipts.", no_args_is_help=True)
 console = Console()
@@ -243,6 +244,8 @@ def line(
                 )
             if name is not None:
                 _rename(conn, receipt_id, row["id"], name)
+            if qty is not None or unit is not None or name is not None:
+                _recompute_base(conn, row["id"])
             _touch(conn, receipt_id)
     console.print(f"Line {line_no} updated.")
 
@@ -257,6 +260,16 @@ def _rename(conn: sqlite3.Connection, receipt_id: int, line_id: int, name: str) 
     ).fetchone()["quantity_unit"]
     cp_id = get_or_create_chain_product(conn, r["chain_id"], name, unit == "kg")
     conn.execute("UPDATE receipt_line SET chain_product_id = ? WHERE id = ?", (cp_id, line_id))
+
+
+def _recompute_base(conn: sqlite3.Connection, line_id: int) -> None:
+    """Drop the line's stale base quantity and recompute it for its product."""
+    conn.execute("UPDATE receipt_line SET base_quantity_milli = NULL WHERE id = ?", (line_id,))
+    cp_id = conn.execute(
+        "SELECT chain_product_id FROM receipt_line WHERE id = ?", (line_id,)
+    ).fetchone()["chain_product_id"]
+    if cp_id is not None:
+        backfill_base_quantities(conn, cp_id)
 
 
 @review_app.command("add-line")
@@ -281,12 +294,13 @@ def add_line(
                 if r["chain_id"] is not None
                 else None
             )
-            conn.execute(
+            cur = conn.execute(
                 "INSERT INTO receipt_line (receipt_id, line_no, raw_text, line_type, "
                 "chain_product_id, quantity_milli, quantity_unit, line_total_cents) "
                 "VALUES (?, ?, ?, 'item', ?, ?, ?, ?)",
                 (receipt_id, next_no, f"{name} (manual)", cp_id, round(qty * 1000), u.value, cents),
             )
+            _recompute_base(conn, int(cur.lastrowid or 0))
             _touch(conn, receipt_id)
     console.print(f"Added line {next_no}.")
 
