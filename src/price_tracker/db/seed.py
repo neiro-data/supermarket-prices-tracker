@@ -21,16 +21,19 @@ def _transaction(conn: sqlite3.Connection) -> Iterator[None]:
 
 
 _UPSERT_CATEGORY = """
-INSERT INTO category (parent_id, slug, name_de, name_en)
-VALUES (?, ?, ?, ?)
-ON CONFLICT (slug) DO UPDATE SET name_de = excluded.name_de, name_en = excluded.name_en
+INSERT INTO category (parent_id, slug, name_de, name_en, name_pt)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (slug) DO UPDATE SET name_de = excluded.name_de, name_en = excluded.name_en,
+    name_pt = excluded.name_pt
 """
 
 
 def _upsert_category(
     conn: sqlite3.Connection, parent_id: int | None, slug: str, node: dict[str, Any]
 ) -> int:
-    conn.execute(_UPSERT_CATEGORY, (parent_id, slug, node["name_de"], node["name_en"]))
+    conn.execute(
+        _UPSERT_CATEGORY, (parent_id, slug, node["name_de"], node["name_en"], node.get("name_pt"))
+    )
     row = conn.execute("SELECT id FROM category WHERE slug = ?", (slug,)).fetchone()
     return int(row["id"])
 

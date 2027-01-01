@@ -3,6 +3,7 @@
 import logging
 import re
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
@@ -104,6 +105,11 @@ def link_by_ean(conn: sqlite3.Connection, chain_product_id: int) -> int | None:
     return int(row["canonical_product_id"]) if row else None
 
 
+def _fold_accents(text: str) -> str:
+    """Drop combining marks, for comparison only; stored keys keep their accents."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
 def suggest(
     conn: sqlite3.Connection, chain_product_id: int, limit: int = 3, threshold: int = 80
 ) -> list[Suggestion]:
@@ -118,8 +124,13 @@ def suggest(
     }
     # (text, canonical_id, display name, via, category_id)
     cands: list[tuple[str, int, str, str, int | None]] = []
-    for r in conn.execute("SELECT id, name, category_id FROM canonical_product ORDER BY id"):
-        cands.append((normalize_name(r["name"]), r["id"], r["name"], "canonical", r["category_id"]))
+    for r in conn.execute(
+        "SELECT id, name, name_de, name_pt, category_id FROM canonical_product ORDER BY id"
+    ):
+        for text in (r["name"], r["name_de"], r["name_pt"]):
+            if text:
+                key = normalize_name(unicodedata.normalize("NFC", text))
+                cands.append((key, r["id"], r["name"], "canonical", r["category_id"]))
     for r in conn.execute(
         "SELECT cp.normalized_name, cp.canonical_product_id AS cid, c.name, "
         "COALESCE(cp.category_id, c.category_id) AS category_id "
@@ -135,8 +146,8 @@ def suggest(
         return []
     my_category = cp["category_id"]
     hits = process.extract(
-        key_name(cp["normalized_name"]),
-        [c[0] for c in cands],
+        _fold_accents(key_name(cp["normalized_name"])),
+        [_fold_accents(c[0]) for c in cands],
         scorer=fuzz.token_set_ratio,
         limit=None,
         score_cutoff=max(threshold - _SAME_CATEGORY_BOOST, 0),
