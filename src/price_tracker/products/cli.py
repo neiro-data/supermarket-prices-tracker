@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
 
@@ -69,14 +70,14 @@ def categories_list() -> None:
     """List categories as a tree."""
     with _db() as conn:
         rows = conn.execute(
-            "SELECT c.slug, c.name_de, c.name_en, p.slug AS parent FROM category AS c "
+            "SELECT c.slug, c.name_de, c.name_en, c.name_pt, p.slug AS parent FROM category AS c "
             "LEFT JOIN category AS p ON p.id = c.parent_id "
             "ORDER BY COALESCE(p.slug, c.slug), p.slug IS NOT NULL, c.slug"
         ).fetchall()
-    table = Table("slug", "name_de", "name_en")
+    table = Table("slug", "name_de", "name_en", "name_pt")
     for r in rows:
         indent = "  " if r["parent"] else ""
-        table.add_row(indent + r["slug"], r["name_de"], r["name_en"])
+        table.add_row(indent + r["slug"], r["name_de"], r["name_en"], r["name_pt"] or "")
     console.print(table)
 
 
@@ -86,10 +87,11 @@ def categories_add(
     name_de: Annotated[str, typer.Option("--name-de")],
     name_en: Annotated[str, typer.Option("--name-en")],
     parent: Annotated[str | None, typer.Option("--parent")] = None,
+    name_pt: Annotated[str | None, typer.Option("--name-pt")] = None,
 ) -> None:
     """Add a category (max 2 levels)."""
     with _write() as conn:
-        catalog.add_category(conn, slug, name_de, name_en, parent)
+        catalog.add_category(conn, slug, name_de, name_en, parent, name_pt)
     console.print(f"Added category {slug}.")
 
 
@@ -114,17 +116,21 @@ def canonical_list(category: Annotated[str | None, typer.Option("--category")] =
     """List canonical products with mapped chain-product counts."""
     with _db() as conn:
         rows = conn.execute(
-            "SELECT c.id, c.name, c.base_unit, c.brand, cat.slug AS category, "
+            "SELECT c.id, c.name, c.name_de, c.name_pt, c.base_unit, c.brand, "
+            "cat.slug AS category, "
             "(SELECT COUNT(*) FROM chain_product AS cp WHERE cp.canonical_product_id = c.id) "
             "AS n_products FROM canonical_product AS c "
             "LEFT JOIN category AS cat ON cat.id = c.category_id "
             "WHERE (? IS NULL OR cat.slug = ?) ORDER BY c.name",
             (category, category),
         ).fetchall()
-    table = Table("id", "name", "unit", "brand", "category", "chain products")
+    table = Table("id", "name", "name_de", "name_pt", "unit", "brand", "category", "chain products")
+    for column in table.columns:
+        column.overflow = "fold"  # names must stay readable to be renamed
     for r in rows:
         table.add_row(
-            str(r["id"]), r["name"], r["base_unit"], r["brand"] or "", r["category"] or "",
+            str(r["id"]), r["name"], r["name_de"] or "", r["name_pt"] or "", r["base_unit"],
+            r["brand"] or "", r["category"] or "",
             str(r["n_products"]),
         )  # fmt: skip
     console.print(table)
@@ -136,19 +142,26 @@ def canonical_add(
     unit: Annotated[str, typer.Option("--unit", help="kg|l|pc")],
     category: Annotated[str | None, typer.Option("--category")] = None,
     brand: Annotated[str | None, typer.Option("--brand")] = None,
+    name_de: Annotated[str | None, typer.Option("--name-de")] = None,
+    name_pt: Annotated[str | None, typer.Option("--name-pt")] = None,
 ) -> None:
-    """Create a canonical product."""
+    """Create a canonical product (NAME in English)."""
     with _write() as conn:
-        cid = catalog.add_canonical(conn, name, unit, category, brand)
+        cid = catalog.add_canonical(conn, name, unit, category, brand, name_de, name_pt)
     console.print(f"Created canonical product {cid}: {name}")
 
 
 @canonical_app.command("rename")
-def canonical_rename(canonical_id: int, name: str) -> None:
-    """Rename a canonical product."""
+def canonical_rename(
+    canonical_id: int,
+    name: Annotated[str | None, typer.Argument(help="New English name.")] = None,
+    name_de: Annotated[str | None, typer.Option("--name-de", help='"" clears it.')] = None,
+    name_pt: Annotated[str | None, typer.Option("--name-pt", help='"" clears it.')] = None,
+) -> None:
+    """Rename a canonical product; only the given names change."""
     with _write() as conn:
-        catalog.rename_canonical(conn, canonical_id, name)
-    console.print(f"Renamed {canonical_id} to {name}.")
+        catalog.rename_canonical(conn, canonical_id, name, name_de=name_de, name_pt=name_pt)
+    console.print(f"Renamed {canonical_id}.")
 
 
 @canonical_app.command("set-category")
@@ -303,16 +316,26 @@ def _show_item(conn: sqlite3.Connection, cp: sqlite3.Row, sugg: list[Suggestion]
     console.print("  n) new canonical  x) reject top  s) skip  q) quit")
 
 
+def _ask_translation(language: str, default: str) -> str:
+    """Optional name; with a default, `-` skips it (Enter takes the default)."""
+    label = f"{language} name (optional{', - for none' if default else ''})"
+    answer = Prompt.ask(label, default=default, console=console).strip()
+    return "" if answer == "-" else answer
+
+
 def _new_canonical(conn: sqlite3.Connection, cp: sqlite3.Row) -> int:
-    name = Prompt.ask(
-        "Canonical name", default=key_name(str(cp["normalized_name"])).title(), console=console
-    )
+    console.print(f"Receipt name: {escape(cp['raw_name'])}")
+    while not (name := Prompt.ask("Canonical name (English)", console=console).strip()):
+        console.print("[red]The English name is required.[/red]")
+    receipt_name = key_name(str(cp["normalized_name"])).title()
+    name_de = _ask_translation("German", receipt_name if cp["country_code"] == "DE" else "")
+    name_pt = _ask_translation("Portuguese", receipt_name if cp["country_code"] == "PT" else "")
     pack_unit = cp["pack_unit"] or ("kg" if cp["is_weighed"] else "pc")
     unit = Prompt.ask("Base unit", choices=["kg", "l", "pc"], default=pack_unit, console=console)
     cat = Prompt.ask("Category slug (optional)", default="", console=console).strip()
     if cat:
         category_id_for_slug(conn, cat)  # fail before creating anything
-    return catalog.add_canonical(conn, name, unit, cat or None)
+    return catalog.add_canonical(conn, name, unit, cat or None, name_de=name_de, name_pt=name_pt)
 
 
 @match_app.command("review")
@@ -324,7 +347,7 @@ def match_review(
     with _db() as conn:
         rows = conn.execute(
             "SELECT cp.id, cp.raw_name, cp.normalized_name, cp.pack_unit, cp.is_weighed, "
-            "ch.code AS chain_code FROM chain_product AS cp "
+            "ch.code AS chain_code, ch.country_code FROM chain_product AS cp "
             "INNER JOIN chain AS ch ON ch.id = cp.chain_id "
             "WHERE cp.canonical_product_id IS NULL "
             "ORDER BY ch.code, cp.normalized_name LIMIT ?",

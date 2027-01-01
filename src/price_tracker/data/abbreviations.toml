@@ -11,3 +11,13 @@ bio = "bio"
 jog = "joghurt"
 mozz = "mozzarella"
 tk = "tiefkuehl"
+
+# Portuguese. Unverified against real receipts. The table applies to every chain, so a key must
+# not be a German word or abbreviation.
+iog = "iogurte"
+qjo = "queijo"
+mant = "manteiga"
+frang = "frango"
+cong = "congelado"
+desnat = "desnatado"
+refr = "refrigerante"

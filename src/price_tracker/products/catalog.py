@@ -15,8 +15,25 @@ def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def _translation(value: str | None) -> str | None:
+    """Stripped translation; blank means none."""
+    return (value or "").strip() or None
+
+
+def _english_name(name: str) -> str:
+    stripped = name.strip()
+    if not stripped:
+        raise ValueError("the English name must not be empty")
+    return stripped
+
+
 def add_category(
-    conn: sqlite3.Connection, slug: str, name_de: str, name_en: str, parent_slug: str | None
+    conn: sqlite3.Connection,
+    slug: str,
+    name_de: str,
+    name_en: str,
+    parent_slug: str | None,
+    name_pt: str | None = None,
 ) -> int:
     parent_id: int | None = None
     if parent_slug is not None:
@@ -25,8 +42,8 @@ def add_category(
         if grand["parent_id"] is not None:
             raise ValueError("categories are limited to 2 levels")
     cur = conn.execute(
-        "INSERT INTO category (parent_id, slug, name_de, name_en) VALUES (?, ?, ?, ?)",
-        (parent_id, slug, name_de, name_en),
+        "INSERT INTO category (parent_id, slug, name_de, name_en, name_pt) VALUES (?, ?, ?, ?, ?)",
+        (parent_id, slug, name_de, name_en, _translation(name_pt)),
     )
     return int(cur.lastrowid or 0)
 
@@ -37,20 +54,46 @@ def add_canonical(
     unit: str,
     category_slug: str | None = None,
     brand: str | None = None,
+    name_de: str | None = None,
+    name_pt: str | None = None,
 ) -> int:
+    """Create a canonical product with an English name and optional translations."""
+    name = _english_name(name)
     if unit not in BASE_UNITS:
         raise ValueError(f"unit must be one of {BASE_UNITS}")
     cat_id = category_id_for_slug(conn, category_slug) if category_slug else None
     cur = conn.execute(
-        "INSERT INTO canonical_product (name, category_id, base_unit, brand, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (name, cat_id, unit, brand, _now()),
+        "INSERT INTO canonical_product "
+        "(name, name_de, name_pt, category_id, base_unit, brand, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (name, _translation(name_de), _translation(name_pt), cat_id, unit, brand, _now()),
     )
     return int(cur.lastrowid or 0)
 
 
-def rename_canonical(conn: sqlite3.Connection, canonical_id: int, name: str) -> None:
-    cur = conn.execute("UPDATE canonical_product SET name = ? WHERE id = ?", (name, canonical_id))
+def rename_canonical(
+    conn: sqlite3.Connection,
+    canonical_id: int,
+    name: str | None = None,
+    *,
+    name_de: str | None = None,
+    name_pt: str | None = None,
+) -> None:
+    """Change the given names only; a blank translation clears it."""
+    changes: dict[str, str | None] = {}
+    if name is not None:
+        changes["name"] = _english_name(name)
+    if name_de is not None:
+        changes["name_de"] = _translation(name_de)
+    if name_pt is not None:
+        changes["name_pt"] = _translation(name_pt)
+    if not changes:
+        raise ValueError("nothing to change: give a name, --name-de or --name-pt")
+    assignments = ", ".join(f"{column} = ?" for column in changes)  # fixed column names
+    cur = conn.execute(
+        f"UPDATE canonical_product SET {assignments} WHERE id = ?",  # noqa: S608
+        (*changes.values(), canonical_id),
+    )
     if cur.rowcount == 0:
         raise ValueError(f"no canonical_product {canonical_id}")
 
@@ -75,6 +118,13 @@ def merge_canonical(conn: sqlite3.Connection, src: int, tgt: int) -> None:
         (tgt, src),
     )
     conn.execute("DELETE FROM match_rejection WHERE canonical_product_id = ?", (src,))
+    conn.execute(
+        "UPDATE canonical_product SET "
+        "name_de = COALESCE(canonical_product.name_de, s.name_de), "
+        "name_pt = COALESCE(canonical_product.name_pt, s.name_pt) "
+        "FROM canonical_product AS s WHERE canonical_product.id = ? AND s.id = ?",
+        (tgt, src),
+    )
     conn.execute("DELETE FROM canonical_product WHERE id = ?", (src,))
     conn.execute(
         "UPDATE receipt_line SET base_quantity_milli = NULL WHERE chain_product_id IN "
