@@ -7,8 +7,8 @@ from price_tracker.domain.models import LineType, ParsedReceipt, Unit
 from price_tracker.parsing.base import register
 from price_tracker.parsing.engine import ProfileOptions, parse_receipt
 
-_OPTIONS = ProfileOptions(weight_detail="after", qty_detail="before")
-_ARTICLE_RE = re.compile(r"^(\d{5,7})\s+(?=\S)")
+_ARTICLE_RE = re.compile(r"^(\d{5,8})\s+(?=\S)")  # deposit lines carry 8 digits
+_OPTIONS = ProfileOptions(weight_detail="after", qty_detail="before", article_re=_ARTICLE_RE)
 _COUNT_RE = re.compile(r"^\s*(\d+)\s+Artikel\b", re.MULTILINE | re.IGNORECASE)
 
 

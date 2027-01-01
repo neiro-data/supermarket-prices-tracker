@@ -26,9 +26,9 @@
     {
       "type": "deposit",
       "name": "PFAND 0,25 EUR",
-      "qty_milli": 1000,
+      "qty_milli": 2000,
       "unit": "pc",
-      "unit_price_cents": null,
+      "unit_price_cents": 25,
       "total_cents": 50,
       "applies_to": null
     },

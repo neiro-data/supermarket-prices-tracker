@@ -39,6 +39,7 @@ class ParsedLine:
     applies_to_line_no: int | None = None
     article_no: str | None = None
     name: str = ""
+    note: str | None = None  # how a recovered value was obtained
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,3 +63,4 @@ class ParsedReceipt:
     currency: str = "EUR"
     payment_method: str | None = None
     parser_profile: str = "generic"
+    review_notes: tuple[str, ...] = ()  # any entry forces `needs_review`

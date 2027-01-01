@@ -80,6 +80,8 @@ automatically. Most receipts print article numbers, not EANs, so set EANs with
    `ProfileOptions(weight_detail, qty_detail)` sets whether weight and quantity detail lines
    come `"after"` or `"before"` their item. The ALDI profile also splits the leading article
    number into `article_no` and warns when the `N Artikel` count differs from the parsed items.
+   Setting `ProfileOptions.article_re` (ALDI only) turns on recovery of lost prices; a receipt
+   with any recovered value is always marked `needs_review`, with the reason for each repair.
 3. Run `uv run ptrack init` to seed the chain, then add fixtures and tests. Keep private
    receipts in the gitignored `tests/fixtures/local/` (`NAME.txt` + `NAME.expected.json`);
    `tests/parsing/test_local_fixtures.py` checks them and skips when the folder is empty.

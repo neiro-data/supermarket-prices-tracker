@@ -41,3 +41,8 @@ def test_low_ocr_confidence() -> None:
 
 def test_one_cent_tolerance() -> None:
     assert assess(receipt(total_cents=150), None)[0] is ReceiptStatus.PARSED
+
+
+def test_any_review_note_needs_review() -> None:
+    status, why = assess(receipt(review_notes=("line 1: decimal comma restored",)), 90.0)
+    assert (status, why) == (ReceiptStatus.NEEDS_REVIEW, "line 1: decimal comma restored")
