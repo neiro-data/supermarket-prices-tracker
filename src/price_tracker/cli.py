@@ -21,6 +21,7 @@ from price_tracker.db.seed import seed_categories, seed_chains
 from price_tracker.debug.render import render_report
 from price_tracker.debug.run import debug_receipt
 from price_tracker.enrich.cli import enrich_app
+from price_tracker.evaluation.cli import eval_app
 from price_tracker.ingest.extract import SUPPORTED_EXTS
 from price_tracker.ingest.ocr import TesseractEngine
 from price_tracker.ingest.service import IngestOutcome, ingest_file
@@ -44,6 +45,7 @@ app.add_typer(alias_app, name="alias")
 app.add_typer(match_app, name="match")
 app.add_typer(report_app, name="report")
 app.add_typer(enrich_app, name="enrich")
+app.add_typer(eval_app, name="eval")
 console = Console()
 
 

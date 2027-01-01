@@ -54,6 +54,7 @@ still include mapped products only.
 | `match run/review` | Auto-match by alias rules and EAN; interactive review |
 | `report spend/habits/top/prices/cheapest` | Spending and price reports (table, CSV or HTML) |
 | `enrich run [--limit]` / `enrich show EAN` | Open Food Facts lookup (network); fills missing pack size, suggests a name |
+| `eval draft PATHS [--force]` / `eval run [--ocr] [--summary]` | Measure parser accuracy against hand-verified receipts (see Testing) |
 
 Run `uv run ptrack <command> --help` for all options.
 
@@ -123,3 +124,20 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run
 
 Markers: `tesseract` (auto-skipped when the binary is missing) and `network`
 (deselected by default; run with `uv run pytest -m network`).
+
+### Parser accuracy
+
+`ptrack eval` compares the parser with receipts you have checked by hand. Everything stays in
+the gitignored data directory.
+
+1. `uv run ptrack eval draft data/inbox/NAME.jpg` writes `data/eval/NAME.json` (what the parser
+   read) and `data/eval/NAME.txt` (raw text).
+2. Correct the JSON against the paper receipt, then set `"verified": true`. Money is in cents,
+   quantities in thousandths. Keep `method` and `ocr_confidence`: they describe the saved text.
+3. `uv run ptrack eval run` parses the saved text, which isolates the parser. `--ocr` re-reads
+   the photo `data/inbox/NAME.*` instead (whole pipeline). `--summary` prints overall numbers
+   only, without names or file names.
+
+Only verified files are scored. A *silent error* is a receipt with status `parsed` whose total
+or any line total is wrong; a missing or extra line counts as wrong. The target is 0. Exit code:
+1 if there is a silent error, 2 if an input cannot be read.
