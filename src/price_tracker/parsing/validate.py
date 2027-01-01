@@ -23,6 +23,7 @@ def assess(p: ParsedReceipt, ocr_confidence: float | None) -> tuple[ReceiptStatu
         reasons.append(f"low parse confidence {p.confidence:.2f}")
     if not any(ln.line_type is LineType.ITEM for ln in p.lines):
         reasons.append("no items")
+    reasons.extend(p.review_notes)
     if reasons:
         return ReceiptStatus.NEEDS_REVIEW, "; ".join(reasons)
     return ReceiptStatus.PARSED, None

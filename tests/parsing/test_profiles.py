@@ -4,11 +4,12 @@ from typing import Any
 
 import pytest
 
-from price_tracker.domain.models import ParsedReceipt
+from price_tracker.domain.models import ParsedReceipt, ReceiptStatus
 from price_tracker.parsing import profiles  # noqa: F401
 from price_tracker.parsing.base import PARSERS
 from price_tracker.parsing.cleanup import clean_ocr_text
 from price_tracker.parsing.detect import detect_chain, load_chain_infos
+from price_tracker.parsing.validate import assess
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "receipts"
 NAMES = sorted(
@@ -55,6 +56,13 @@ def test_fixture_matches_expected(name: str) -> None:
 def test_clean_fixtures_sum_to_total(name: str) -> None:
     p = parse_fixture(name)
     assert sum(ln.line_total_cents for ln in p.lines) == p.total_cents
+
+
+@pytest.mark.parametrize("name", [n for n in NAMES if n != "ocr_noisy_lidl"])
+def test_clean_fixtures_have_no_review_notes(name: str) -> None:
+    p = parse_fixture(name)
+    assert p.review_notes == ()
+    assert assess(p, None)[0] is ReceiptStatus.PARSED
 
 
 def test_weighed_item_and_discount_link() -> None:

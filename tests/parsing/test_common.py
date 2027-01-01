@@ -7,7 +7,9 @@ from price_tracker.parsing.common import (
     QTY_RE,
     WEIGHT_RE,
     classify_line,
+    find_payment_amount,
     find_total,
+    is_stop_line,
     parse_date,
     parse_store_address,
     trailing_price,
@@ -92,3 +94,20 @@ def test_find_total() -> None:
 )
 def test_classify_line(name: str, cents: int, expected: LineType) -> None:
     assert classify_line(name, cents) is expected
+
+
+@pytest.mark.parametrize(
+    ("line", "cents"),
+    [
+        ("ec-Lastschrift EUR 3,10", 310),
+        (". EC-LASTSCHRIFT 1,00 EUR 3,10", 310),
+        ("ec-Lastschrift EUR", None),
+        ("Karte EUR 3,10", None),
+    ],
+)
+def test_find_payment_amount(line: str, cents: int | None) -> None:
+    assert find_payment_amount([line]) == cents
+
+
+def test_noisy_payment_line_ends_items() -> None:
+    assert is_stop_line("; ec-Lastschrift EUR 3,10")

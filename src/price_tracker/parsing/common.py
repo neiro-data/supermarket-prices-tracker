@@ -25,6 +25,8 @@ _TOTAL_RE = re.compile(
 _STOP_RE = re.compile(
     r"^\s*(?:geg\.|bar\b|ec\b|karte\b|r(?:ü|ue)ckgeld|mwst|steuer)", re.IGNORECASE
 )
+_PAYMENT_RE = re.compile(r"^[\W_]*ec-lastschrift\b", re.IGNORECASE)
+_AMOUNT_RE = re.compile(r"(?<![\d,])\d{1,5},\d{2}(?!\d)")
 _FOLD = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
@@ -80,6 +82,11 @@ def parse_date(text: str) -> datetime | None:
     return None
 
 
+def is_postal_line(line: str) -> bool:
+    """Whether the line is shaped like `12345 City`."""
+    return _POSTAL_RE.match(line) is not None
+
+
 def parse_store_address(lines: list[str], head: int = 15) -> ParsedStore | None:
     """Street = line before the first `12345 City` line within the first `head` lines."""
     top = [ln.strip() for ln in lines[:head]]
@@ -105,7 +112,15 @@ def find_total(lines: list[str]) -> tuple[int, int] | None:
 
 def is_stop_line(line: str) -> bool:
     """Lines that end the item section (payment, VAT summary)."""
-    return _STOP_RE.match(line) is not None
+    return _STOP_RE.match(line) is not None or _PAYMENT_RE.match(line) is not None
+
+
+def find_payment_amount(lines: list[str]) -> int | None:
+    """Cents of the last amount on the first `ec-Lastschrift` line that has one."""
+    for ln in lines:
+        if _PAYMENT_RE.match(ln) and (amounts := _AMOUNT_RE.findall(ln)):
+            return parse_eur(amounts[-1])
+    return None
 
 
 def classify_line(name: str, cents: int) -> LineType:
