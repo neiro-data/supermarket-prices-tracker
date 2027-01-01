@@ -50,10 +50,10 @@ def test_weight_and_qty_regexes() -> None:
         ("05.11.2026", datetime(2026, 11, 5)),
         ("99.99.2026 then 01.02.2026", datetime(2026, 2, 1)),
         ("1.5.2026", datetime(2026, 5, 1)),
-        ("Datum: 14.11.2026\nUhrzeit: 12:44:28 Uhr", datetime(2026, 11, 14, 12, 44, 28)),
-        ("14.11.2026\nx\n12:44:28", datetime(2026, 11, 14, 12, 44, 28)),
-        ("14.11.2026\na\nb\n12:44:28", datetime(2026, 11, 14)),
-        ("14.11.2026\nUhrzeit: 25:00", datetime(2026, 11, 14)),
+        ("Datum: 23.09.2026\nUhrzeit: 10:11:12 Uhr", datetime(2026, 9, 23, 10, 11, 12)),
+        ("23.09.2026\nx\n10:11:12", datetime(2026, 9, 23, 10, 11, 12)),
+        ("23.09.2026\na\nb\n10:11:12", datetime(2026, 9, 23)),
+        ("23.09.2026\nUhrzeit: 25:00", datetime(2026, 9, 23)),
         ("kein Datum", None),
     ],
 )
@@ -74,7 +74,7 @@ def test_store_address() -> None:
 def test_find_total() -> None:
     assert find_total(["a 1,00", "SUMME EUR 7,65", "SUMME 9,99"]) == (1, 765)
     assert find_total(["zu zahlen 5,29"]) == (0, 529)
-    assert find_total(["x 1,00", "ALDI PREIS 5,96"]) == (1, 596)
+    assert find_total(["x 1,00", "ALDI PREIS 6,66"]) == (1, 666)
     assert find_total(["Summenwert nix"]) is None
 
 

@@ -28,7 +28,7 @@ def test_qty_before_attaches_to_item_below() -> None:
 
 
 def test_after_detail_under_deposit_is_ignored() -> None:
-    p = _parse("SOM.APPLE 1,59 A\nPFAND 0,50 A *\n2 Stk x 0,25\nSumme 2,09\n", AFTER)
+    p = _parse("TESTSAFT 1,59 A\nPFAND 0,50 A *\n2 Stk x 0,25\nSumme 2,09\n", AFTER)
     item, deposit = p.lines
     assert deposit.line_type is LineType.DEPOSIT and deposit.line_total_cents == 50
     assert item.unit_price_cents is None and item.quantity_milli == 1000

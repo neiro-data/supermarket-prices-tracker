@@ -66,5 +66,5 @@ def test_rewe_layout_trace() -> None:
     deposit_detail = next(r for r in rows if r.text == "2 Stk x 0,25")
     assert deposit_detail.status == "ignored" and deposit_detail.line_no is None
     r = _rows("rewe_layout")
-    assert r["2 Stk x 1,59"].status == "detail"
-    assert r["2 Stk x 1,59"].line_no == r["TESTSAFT 0,33 3,18 B"].line_no
+    assert r["2 Stk x 1,69"].status == "detail"
+    assert r["2 Stk x 1,69"].line_no == r["TESTSAFT 0,75 3,38 B"].line_no
