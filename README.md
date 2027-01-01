@@ -47,8 +47,8 @@ still include mapped products only.
 | `dashboard [--port]` | Serve the read-only Streamlit dashboard |
 | `db status` | List applied migrations |
 | `review list/show/set/line/add-line/delete-line/accept/reparse` | Review and correct parsed receipts |
-| `categories list/add/reseed` | Manage the category taxonomy |
-| `canonical list/add/rename/set-category/merge` | Manage canonical products |
+| `categories list/add/reseed` | Manage the category taxonomy (German, English, Portuguese names) |
+| `canonical list/add/rename/set-category/merge` | Manage canonical products (English name, `--name-de`, `--name-pt`) |
 | `products list/set-ean/set-category/set-pack` | Inspect and edit chain products |
 | `alias list/add/delete` | Manage alias rules |
 | `match run/review` | Auto-match by alias rules and EAN; interactive review |
@@ -56,6 +56,29 @@ still include mapped products only.
 | `enrich run [--limit]` / `enrich show EAN` | Open Food Facts lookup (network); fills missing pack size, suggests a name |
 
 Run `uv run ptrack <command> --help` for all options.
+
+## Product names
+
+A canonical product has one English name (unique) and two optional translations, German and
+Portuguese. The translations are shown in `canonical list` and also help `match review` suggest
+the product; accents are ignored when comparing. Categories have names in all three languages.
+
+- `match review` asks for the English name first, then the translations. The receipt name is the
+  default for the language of the chain's country; enter `-` to leave that translation empty.
+- `ptrack canonical add "Potatoes" --unit kg --name-de Kartoffeln --name-pt Batatas`
+
+To fix a name that is not in English, find its id with `ptrack canonical list`, then rename it,
+or merge it into an existing product (missing translations are taken over from the source):
+
+```bash
+ptrack canonical rename ID "Potatoes" --name-de Kartoffeln   # only the given names change
+ptrack canonical rename ID --name-pt ""                      # clear a translation
+ptrack canonical merge SRC_ID TARGET_ID
+```
+
+Receipt abbreviations, German and Portuguese, are expanded from
+`src/price_tracker/data/abbreviations.toml`. The Portuguese ones are not yet verified against
+real receipts.
 
 ## Debugging OCR
 
