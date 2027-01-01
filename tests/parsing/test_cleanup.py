@@ -2,6 +2,8 @@ from pathlib import Path
 
 import pytest
 
+from price_tracker.parsing import profiles  # noqa: F401
+from price_tracker.parsing.base import PARSERS
 from price_tracker.parsing.cleanup import (
     clean_line,
     clean_ocr_text,
@@ -52,6 +54,18 @@ CASES = [
         "100010 Testkeks 250g 1,00 A",
         {"vat_four", "name_tail", "g_for_nine"},
     ),
+    ("100010 Testbrot 1,11A 7", "100010 Testbrot 1,11 A", {"vat_stray"}),
+    ("100011 Testreis 2,22A F", "100011 Testreis 2,22 A", {"vat_stray"}),
+    ("100012 Testmehl 2kg 3,33 B &", "100012 Testmehl 2kg 3,33 B", {"vat_stray"}),
+    ("0,400 kg x. 2,50 EUR/kg", "0,400 kg x 2,50 EUR/kg", {"weight_dot"}),
+    ("Testjoghurt 0.77 B", "Testjoghurt 0,77 B", {"dot_decimal"}),
+    ("SUMME 12.34", "SUMME 12,34", {"dot_decimal"}),
+    ("100013.Testwasser 0,44 B", "100013 Testwasser 0,44 B", {"article_dot"}),
+    ("100013,Testwasser 0,44 B", "100013 Testwasser 0,44 B", {"article_dot"}),
+    ("100013:Testwasser 0,44 B", "100013 Testwasser 0,44 B", {"article_dot"}),
+    ("0,400 kg x, 2,50 EUR/kg", "0,400 kg x 2,50 EUR/kg", {"weight_dot"}),
+    ("0,400 kg x: 2,50 EUR/kg", "0,400 kg x 2,50 EUR/kg", {"weight_dot"}),
+    ("Testrabatt -0.50 B", "Testrabatt -0,50 B", {"dot_decimal"}),
 ]
 
 NEGATIVES = [
@@ -93,6 +107,14 @@ NEGATIVES = [
     "2 x 1,00",
     "Testkeks 2 x q 1,00",
     "2 x q 1,00 A",
+    # dot_decimal
+    "Datum 14.11.26",
+    "am 14.11",
+    "14.11.26 A",
+    "Tel. 0000.12",
+    # vat_stray
+    "Testbrot 1,11 A 7",
+    "100010 Testbrot 1,11 A 7 8",
 ]
 
 
@@ -126,6 +148,8 @@ def test_idempotent() -> None:
 
 def test_noop_on_existing_fixtures() -> None:
     for exp in sorted(FIXTURES.glob("*.expected.json")):
+        if exp.name == "ocr_noisy_lidl.expected.json":
+            continue  # has a dot price; see test_noisy_lidl_cleaned_sums_to_total
         t = (FIXTURES / exp.name.replace(".expected.json", ".txt")).read_text(encoding="utf-8")
         assert clean_ocr_text(t) == t, exp.name
 
@@ -224,3 +248,46 @@ def test_new_rules_long_input_does_not_backtrack(line: str) -> None:
 
     # Assert
     assert clean_line(out)[0] == out
+
+
+def test_noisy_lidl_cleaned_sums_to_total() -> None:
+    text = (FIXTURES / "ocr_noisy_lidl.txt").read_text(encoding="utf-8")
+    parsed = PARSERS["lidl"].parse(clean_ocr_text(text), "lidl")
+    assert parsed.total_cents is not None
+    assert sum(ln.line_total_cents for ln in parsed.lines) == parsed.total_cents
+
+
+@pytest.mark.parametrize("line", ["Testjoghurt O0.43 B", "; 100013.Testwasser 0,44 B"])
+def test_new_rules_idempotent_near_other_rules(line: str) -> None:
+    once = clean_ocr_text(line)
+    assert clean_ocr_text(once) == once
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("100010 " + "1,00 " * 2000 + "x", id="vat_stray-prices"),
+        pytest.param("100010 Testbrot 1,11" + " " * 2000 + "A" + " " * 2000 + "77", id="vat_stray"),
+        pytest.param("2kg" + " " * 2000 + "x" + " " * 2000 + ". x", id="weight_dot"),
+        pytest.param("kg x " * 2000, id="weight_dot-repeated"),
+        pytest.param("Testbrot " + "1.11 " * 2000 + "z", id="dot_decimal-prices"),
+        pytest.param("SUMME 1.11" + " " * 2000 + "A" + " " * 2000 + "z", id="dot_decimal-tail"),
+        pytest.param("Testbrot 1.11 A" + " *" * 2000 + "z", id="dot_decimal-stars"),
+        pytest.param("100013" + "." * 2000, id="article_dot"),
+    ],
+)
+def test_ocr_damage_rules_long_input_does_not_backtrack(line: str) -> None:
+    out, _ = clean_line(line)
+    assert clean_line(out)[0] == out
+
+
+def test_weight_dot_with_dot_price_is_cleaned_in_one_pass() -> None:
+    once = clean_ocr_text("Testobst 2 kg x. 1.11 A")
+    assert once == "Testobst 2 kg x 1,11 A"
+    assert clean_ocr_text(once) == once
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2013", "\u2014", "\u2212"])
+def test_vat_stray_keeps_trailing_minus(dash: str) -> None:
+    line = f"100010 Testbrot 1,11 A {dash}"
+    assert clean_line(line)[0] == line
