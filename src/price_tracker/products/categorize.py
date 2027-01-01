@@ -4,7 +4,7 @@ import sqlite3
 
 from price_tracker.domain.models import LineType
 
-PFAND_SLUG = "pfand"
+DEPOSIT_SLUG = "deposit"
 
 
 def category_id_for_slug(conn: sqlite3.Connection, slug: str) -> int:
@@ -15,12 +15,12 @@ def category_id_for_slug(conn: sqlite3.Connection, slug: str) -> int:
 
 
 def line_type_category_slug(line_type: LineType) -> str | None:
-    """Deposit is global: deposit lines always belong to `pfand`, independent of chain."""
-    return PFAND_SLUG if line_type in (LineType.DEPOSIT, LineType.DEPOSIT_RETURN) else None
+    """Deposit is global: deposit lines always belong to `deposit`, independent of chain."""
+    return DEPOSIT_SLUG if line_type in (LineType.DEPOSIT, LineType.DEPOSIT_RETURN) else None
 
 
 def line_category_slug(line_type: LineType, effective_slug: str | None) -> str | None:
-    """Category of a receipt line: `pfand` by line_type, else the chain product's effective slug."""
+    """Line category: `deposit` by line_type, else the chain product's effective slug."""
     return line_type_category_slug(line_type) or effective_slug
 
 

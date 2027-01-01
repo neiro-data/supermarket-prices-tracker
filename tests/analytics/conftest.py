@@ -162,12 +162,12 @@ def analytics_db(db: sqlite3.Connection) -> Path:
         "milk": db.execute(
             "INSERT INTO canonical_product (name, category_id, base_unit, created_at)"
             " VALUES ('Milch 1L', ?, 'l', ?)",
-            (cat["milch"], NOW),
+            (cat["milk"], NOW),
         ).lastrowid,
         "apples": db.execute(
             "INSERT INTO canonical_product (name, category_id, base_unit, created_at)"
             " VALUES ('Aepfel', ?, 'kg', ?)",
-            (cat["obst"], NOW),
+            (cat["fruits"], NOW),
         ).lastrowid,
     }
     products: dict[tuple[int, str], int] = {}
