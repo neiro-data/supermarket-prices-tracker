@@ -7,6 +7,7 @@ import pytest
 
 from price_tracker.domain.models import ParsedReceipt
 from price_tracker.parsing.base import PARSERS
+from price_tracker.parsing.cleanup import clean_ocr_text
 from price_tracker.parsing.detect import detect_chain, load_chain_infos
 from tests.parsing.test_profiles import as_dict
 
@@ -15,6 +16,7 @@ NAMES = sorted(p.stem for p in LOCAL.glob("*.txt") if (LOCAL / f"{p.stem}.expect
 
 
 def _parse(text: str) -> ParsedReceipt:
+    text = clean_ocr_text(text)
     chain = detect_chain(text, load_chain_infos())
     return PARSERS[chain.parser_profile if chain else "generic"].parse(
         text, chain.code if chain else None
@@ -26,4 +28,8 @@ def _parse(text: str) -> ParsedReceipt:
 def test_local_fixture_matches_expected(name: str) -> None:
     text = (LOCAL / f"{name}.txt").read_text(encoding="utf-8")
     expected = json.loads((LOCAL / f"{name}.expected.json").read_text(encoding="utf-8"))
-    assert as_dict(_parse(text)) == expected
+    articles = expected.pop("article_nos", None)
+    parsed = _parse(text)
+    assert as_dict(parsed) == expected
+    if articles is not None:
+        assert [ln.article_no for ln in parsed.lines] == articles

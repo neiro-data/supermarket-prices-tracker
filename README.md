@@ -72,7 +72,8 @@ automatically. Most receipts print article numbers, not EANs, so set EANs with
 ## Adding a chain or country
 
 1. Add a `[[chains]]` row in `src/price_tracker/data/chains.toml` (`code`, `name`,
-   `country_code`, `parser_profile`, `detect_keywords`).
+   `country_code`, `parser_profile`, `detect_keywords`). Optional `detect_patterns` are regexes,
+   matched against a whole normalised header line, used only when no keyword matches.
 2. If the receipt layout is new, add a parser profile in `src/price_tracker/parsing/profiles/`
    (see `rewe.py`, `lidl.py`, `aldi.py`; `generic.py` is the fallback) and reference it
    by `parser_profile`. Import the new module in `profiles/__init__.py` so it registers.

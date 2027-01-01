@@ -20,6 +20,7 @@ name = "ALDI SÜD"
 country_code = "DE"
 parser_profile = "aldi"
 detect_keywords = ["aldi sued", "aldi süd"]
+detect_patterns = ["aldi [s5][a-z0-9]{1,2}d"]
 
 [[chains]]
 code = "aldi_nord"
