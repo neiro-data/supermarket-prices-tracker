@@ -33,7 +33,7 @@ def test_review_accept_with_rule_then_reingest_auto_maps(cli_db: sqlite3.Connect
 
 def test_review_new_canonical_and_reject(cli_db: sqlite3.Connection) -> None:  # noqa: F811
     cp = add_cp(cli_db, "rewe", "bananen", pack=None)
-    res = runner.invoke(app, ["match", "review"], input="n\nBananas\n\n\nkg\nobst\nn\n")
+    res = runner.invoke(app, ["match", "review"], input="n\nBananas\n\n\nkg\nfruits\nn\n")
     assert res.exit_code == 0, res.output
     row = cli_db.execute("SELECT canonical_product_id AS c FROM chain_product WHERE id = ?", (cp,))
     assert row.fetchone()["c"] is not None
@@ -44,7 +44,8 @@ def test_crud_commands(cli_db: sqlite3.Connection) -> None:  # noqa: F811
         app, ["categories", "add", "x-top", "--name-de", "X", "--name-en", "X"]
     ).exit_code == 0  # fmt: skip
     bad = runner.invoke(
-        app, ["categories", "add", "x-sub", "--name-de", "X", "--name-en", "X", "--parent", "obst"]
+        app,
+        ["categories", "add", "x-sub", "--name-de", "X", "--name-en", "X", "--parent", "fruits"],
     )
     assert bad.exit_code == 1
     assert runner.invoke(app, ["canonical", "add", "A", "--unit", "kg"]).exit_code == 0

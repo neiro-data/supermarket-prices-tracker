@@ -40,14 +40,14 @@ def test_spend_total_equals_receipt_totals(con: duckdb.DuckDBPyConnection) -> No
 def test_spend_by_category_levels(con: duckdb.DuckDBPyConnection) -> None:
     lvl1 = q.spend_by_category(con, 1)
     assert lvl1.select("category_slug", "line_count", "spend_cents").rows() == [
-        ("obst-gemuese", 5, 1485),
-        ("molkerei-eier", 10, 1071),
+        ("fruit-vegetables", 5, 1485),
+        ("dairy-eggs", 10, 1071),
         ("uncategorized", 2, 300),
     ]
     lvl2 = q.spend_by_category(con, 2)
     assert lvl2.select("category_slug", "spend_cents").rows() == [
-        ("obst", 1485),
-        ("milch", 1071),
+        ("fruits", 1485),
+        ("milk", 1071),
         ("uncategorized", 300),
     ]
 

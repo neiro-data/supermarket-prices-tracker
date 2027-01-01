@@ -1,301 +1,307 @@
-# Seed taxonomy: two levels, slug = key. Edit freely; re-run `ptrack init` to apply.
+# Seed taxonomy: two levels, slug = key (English). Edit names freely; re-run `ptrack init` to apply.
+# A changed slug is a new category: renaming one also needs a migration (see 0007).
 
-[categories.obst-gemuese]
+[categories.fruit-vegetables]
 name_de = "Obst & Gemüse"
 name_en = "Fruit & Vegetables"
 name_pt = "Fruta e Legumes"
 
-[categories.obst-gemuese.children.obst]
+[categories.fruit-vegetables.children.fruits]
 name_de = "Obst"
-name_en = "Fruit"
+name_en = "Fruits"
 name_pt = "Fruta"
 
-[categories.obst-gemuese.children.gemuese]
+[categories.fruit-vegetables.children.vegetables]
 name_de = "Gemüse"
 name_en = "Vegetables"
 name_pt = "Legumes"
 
-[categories.obst-gemuese.children.salat-kraeuter]
+[categories.fruit-vegetables.children.salad-herbs]
 name_de = "Salat & Kräuter"
 name_en = "Salad & Herbs"
 name_pt = "Saladas e Ervas Aromáticas"
 
-[categories.obst-gemuese.children.kartoffeln-zwiebeln]
-name_de = "Kartoffeln & Zwiebeln"
-name_en = "Potatoes & Onions"
-name_pt = "Batatas e Cebolas"
-
-[categories.molkerei-eier]
+[categories.dairy-eggs]
 name_de = "Molkerei & Eier"
 name_en = "Dairy & Eggs"
 name_pt = "Lacticínios e Ovos"
 
-[categories.molkerei-eier.children.milch]
+[categories.dairy-eggs.children.milk]
 name_de = "Milch"
 name_en = "Milk"
 name_pt = "Leite"
 
-[categories.molkerei-eier.children.joghurt-quark]
-name_de = "Joghurt & Quark"
-name_en = "Yogurt & Quark"
-name_pt = "Iogurtes e Quark"
+[categories.dairy-eggs.children.yogurt]
+name_de = "Joghurt"
+name_en = "Yogurt"
+name_pt = "Iogurtes"
 
-[categories.molkerei-eier.children.kaese]
+[categories.dairy-eggs.children.cheese]
 name_de = "Käse"
 name_en = "Cheese"
 name_pt = "Queijo"
 
-[categories.molkerei-eier.children.butter-margarine]
+[categories.dairy-eggs.children.butter-margarine]
 name_de = "Butter & Margarine"
 name_en = "Butter & Margarine"
 name_pt = "Manteiga e Margarina"
 
-[categories.molkerei-eier.children.sahne]
+[categories.dairy-eggs.children.cream]
 name_de = "Sahne"
 name_en = "Cream"
 name_pt = "Natas"
 
-[categories.molkerei-eier.children.eier]
+[categories.dairy-eggs.children.eggs]
 name_de = "Eier"
 name_en = "Eggs"
 name_pt = "Ovos"
 
-[categories.fleisch-fisch]
+[categories.meat-fish]
 name_de = "Fleisch & Fisch"
 name_en = "Meat & Fish"
 name_pt = "Carne e Peixe"
 
-[categories.fleisch-fisch.children.fleisch]
+[categories.meat-fish.children.meat]
 name_de = "Fleisch"
 name_en = "Meat"
 name_pt = "Carne"
 
-[categories.fleisch-fisch.children.gefluegel]
+[categories.meat-fish.children.poultry]
 name_de = "Geflügel"
 name_en = "Poultry"
 name_pt = "Aves"
 
-[categories.fleisch-fisch.children.wurst-aufschnitt]
+[categories.meat-fish.children.sausage-cold-cuts]
 name_de = "Wurst & Aufschnitt"
 name_en = "Sausage & Cold Cuts"
 name_pt = "Enchidos e Charcutaria"
 
-[categories.fleisch-fisch.children.fisch-meeresfruechte]
+[categories.meat-fish.children.fish-seafood]
 name_de = "Fisch & Meeresfrüchte"
 name_en = "Fish & Seafood"
 name_pt = "Peixe e Marisco"
 
-[categories.brot-backwaren]
+[categories.bread-bakery]
 name_de = "Brot & Backwaren"
 name_en = "Bread & Bakery"
 name_pt = "Pão e Padaria"
 
-[categories.brot-backwaren.children.brot]
+[categories.bread-bakery.children.bread-big]
 name_de = "Brot"
-name_en = "Bread"
+name_en = "Big Bread"
 name_pt = "Pão"
 
-[categories.brot-backwaren.children.broetchen]
+[categories.bread-bakery.children.bread-small]
 name_de = "Brötchen"
-name_en = "Rolls"
+name_en = "Small Bread"
 name_pt = "Pãezinhos"
 
-[categories.brot-backwaren.children.kuchen-gebaeck]
+[categories.bread-bakery.children.cakes-pastries]
 name_de = "Kuchen & Gebäck"
 name_en = "Cakes & Pastries"
 name_pt = "Bolos e Pastelaria"
 
-[categories.vorrat]
+[categories.pantry]
 name_de = "Vorrat"
 name_en = "Pantry"
 name_pt = "Mercearia"
 
-[categories.vorrat.children.nudeln-reis]
+[categories.pantry.children.pasta-rice]
 name_de = "Nudeln & Reis"
 name_en = "Pasta & Rice"
 name_pt = "Massas e Arroz"
 
-[categories.vorrat.children.mehl-backzutaten]
+[categories.pantry.children.flour-baking]
 name_de = "Mehl & Backzutaten"
 name_en = "Flour & Baking"
 name_pt = "Farinha e Pastelaria Caseira"
 
-[categories.vorrat.children.konserven]
+[categories.pantry.children.canned-goods]
 name_de = "Konserven"
 name_en = "Canned Goods"
 name_pt = "Conservas"
 
-[categories.vorrat.children.saucen-gewuerze]
+[categories.pantry.children.sauces-spices]
 name_de = "Saucen & Gewürze"
 name_en = "Sauces & Spices"
 name_pt = "Molhos e Especiarias"
 
-[categories.vorrat.children.oel-essig]
+[categories.pantry.children.oil-vinegar]
 name_de = "Öl & Essig"
 name_en = "Oil & Vinegar"
 name_pt = "Azeite, Óleo e Vinagre"
 
-[categories.vorrat.children.muesli-cerealien]
+[categories.pantry.children.cereals]
 name_de = "Müsli & Cerealien"
-name_en = "Muesli & Cereals"
-name_pt = "Muesli e Cereais"
+name_en = "Cereals"
+name_pt = "Cereais"
 
-[categories.vorrat.children.aufstriche]
+[categories.pantry.children.spreads]
 name_de = "Aufstriche"
 name_en = "Spreads"
 name_pt = "Cremes de Barrar"
 
-[categories.tiefkuehl]
+[categories.frozen]
 name_de = "Tiefkühl"
 name_en = "Frozen"
 name_pt = "Congelados"
 
-[categories.tiefkuehl.children.tk-gemuese-obst]
+[categories.frozen.children.frozen-vegetables-fruit]
 name_de = "TK Gemüse & Obst"
 name_en = "Frozen Vegetables & Fruit"
 name_pt = "Legumes e Fruta Congelados"
 
-[categories.tiefkuehl.children.tk-fertiggerichte]
+[categories.frozen.children.frozen-meals]
 name_de = "TK Fertiggerichte"
 name_en = "Frozen Meals"
 name_pt = "Refeições Congeladas"
 
-[categories.tiefkuehl.children.eis]
+[categories.frozen.children.ice-cream]
 name_de = "Eis"
 name_en = "Ice Cream"
 name_pt = "Gelados"
 
-[categories.snacks-suesses]
+[categories.snacks-sweets]
 name_de = "Snacks & Süßes"
 name_en = "Snacks & Sweets"
 name_pt = "Snacks e Doces"
 
-[categories.snacks-suesses.children.schokolade-suesswaren]
+[categories.snacks-sweets.children.chocolate-candy]
 name_de = "Schokolade & Süßwaren"
 name_en = "Chocolate & Candy"
 name_pt = "Chocolates e Guloseimas"
 
-[categories.snacks-suesses.children.kekse]
+[categories.snacks-sweets.children.biscuits]
 name_de = "Kekse"
 name_en = "Biscuits"
 name_pt = "Bolachas"
 
-[categories.snacks-suesses.children.chips-nuesse]
-name_de = "Chips & Nüsse"
-name_en = "Chips & Nuts"
-name_pt = "Batatas Fritas e Frutos Secos"
+[categories.snacks-sweets.children.snack]
+name_de = "Snacks"
+name_en = "Snacks"
+name_pt = "Snacks"
 
-[categories.getraenke]
+[categories.dessert]
+name_de = "Desserts"
+name_en = "Desserts"
+name_pt = "Sobremesas"
+
+[categories.ready-meal]
+name_de = "Fertiggerichte"
+name_en = "Ready Meals"
+name_pt = "Refeições Prontas"
+
+[categories.beverages]
 name_de = "Getränke"
 name_en = "Beverages"
 name_pt = "Bebidas"
 
-[categories.getraenke.children.wasser]
+[categories.beverages.children.water]
 name_de = "Wasser"
 name_en = "Water"
 name_pt = "Água"
 
-[categories.getraenke.children.saefte]
+[categories.beverages.children.juices]
 name_de = "Säfte"
 name_en = "Juices"
 name_pt = "Sumos"
 
-[categories.getraenke.children.softdrinks]
+[categories.beverages.children.soft-drinks]
 name_de = "Softdrinks"
 name_en = "Soft Drinks"
 name_pt = "Refrigerantes"
 
-[categories.getraenke.children.kaffee-tee]
+[categories.beverages.children.coffee-tea]
 name_de = "Kaffee & Tee"
 name_en = "Coffee & Tea"
 name_pt = "Café e Chá"
 
-[categories.getraenke.children.bier]
+[categories.beverages.children.beer]
 name_de = "Bier"
 name_en = "Beer"
 name_pt = "Cerveja"
 
-[categories.getraenke.children.wein-spirituosen]
+[categories.beverages.children.wine-spirits]
 name_de = "Wein & Spirituosen"
 name_en = "Wine & Spirits"
 name_pt = "Vinhos e Bebidas Espirituosas"
 
-[categories.drogerie]
+[categories.drugstore]
 name_de = "Drogerie"
 name_en = "Drugstore"
 name_pt = "Higiene e Beleza"
 
-[categories.drogerie.children.koerperpflege]
+[categories.drugstore.children.personal-care]
 name_de = "Körperpflege"
 name_en = "Personal Care"
 name_pt = "Cuidado Corporal"
 
-[categories.drogerie.children.mundhygiene]
+[categories.drugstore.children.oral-care]
 name_de = "Mundhygiene"
 name_en = "Oral Care"
 name_pt = "Higiene Oral"
 
-[categories.drogerie.children.kosmetik]
+[categories.drugstore.children.cosmetics]
 name_de = "Kosmetik"
 name_en = "Cosmetics"
 name_pt = "Cosmética"
 
-[categories.drogerie.children.baby]
+[categories.drugstore.children.baby]
 name_de = "Baby"
 name_en = "Baby"
 name_pt = "Bebé"
 
-[categories.drogerie.children.gesundheit]
+[categories.drugstore.children.health]
 name_de = "Gesundheit"
 name_en = "Health"
 name_pt = "Saúde"
 
-[categories.haushalt]
+[categories.household]
 name_de = "Haushalt"
 name_en = "Household"
 name_pt = "Casa e Limpeza"
 
-[categories.haushalt.children.reinigung]
+[categories.household.children.cleaning]
 name_de = "Reinigung"
 name_en = "Cleaning"
 name_pt = "Limpeza"
 
-[categories.haushalt.children.waschmittel]
+[categories.household.children.laundry]
 name_de = "Waschmittel"
 name_en = "Laundry"
 name_pt = "Cuidado da Roupa"
 
-[categories.haushalt.children.papierwaren]
-name_de = "Papierwaren"
-name_en = "Paper Goods"
-name_pt = "Produtos de Papel"
+[categories.household.children.household-goods]
+name_de = "Haushaltswaren"
+name_en = "Household Goods"
+name_pt = "Artigos para a Casa"
 
-[categories.tier]
+[categories.pet-supplies]
 name_de = "Tierbedarf"
 name_en = "Pet Supplies"
 name_pt = "Animais"
 
-[categories.tier.children.tierfutter]
+[categories.pet-supplies.children.pet-food]
 name_de = "Tierfutter"
 name_en = "Pet Food"
 name_pt = "Alimentação Animal"
 
-[categories.sonstiges]
+[categories.other]
 name_de = "Sonstiges"
 name_en = "Other"
 name_pt = "Outros"
 
-[categories.sonstiges.children.pfand]
+[categories.other.children.deposit]
 name_de = "Pfand"
 name_en = "Deposit"
 name_pt = "Depósito"
 
-[categories.sonstiges.children.non-food]
+[categories.other.children.non-food]
 name_de = "Non-Food"
 name_en = "Non-Food"
 name_pt = "Não Alimentar"
 
-[categories.sonstiges.children.sonstiges-rest]
+[categories.other.children.other-misc]
 name_de = "Sonstiges (Rest)"
 name_en = "Other (Misc)"
 name_pt = "Outros (Diversos)"

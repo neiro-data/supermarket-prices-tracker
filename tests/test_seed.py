@@ -8,9 +8,9 @@ from price_tracker.db.seed import seed_categories, seed_chains
 
 
 def test_counts(db: sqlite3.Connection) -> None:
-    assert db.execute("SELECT COUNT(*) FROM category WHERE parent_id IS NULL").fetchone()[0] == 12
+    assert db.execute("SELECT COUNT(*) FROM category WHERE parent_id IS NULL").fetchone()[0] == 14
     assert db.execute("SELECT COUNT(*) FROM chain").fetchone()[0] == 21
-    assert db.execute("SELECT COUNT(*) FROM category WHERE slug = 'pfand'").fetchone()[0] == 1
+    assert db.execute("SELECT COUNT(*) FROM category WHERE slug = 'deposit'").fetchone()[0] == 1
 
 
 def test_two_levels_max(db: sqlite3.Connection) -> None:

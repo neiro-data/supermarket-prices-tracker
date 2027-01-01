@@ -8,7 +8,7 @@ from tests.products.test_matching import add_receipt
 
 
 def test_rewe_vs_lidl_grapes_per_kg(db: sqlite3.Connection) -> None:
-    cid = catalog.add_canonical(db, "Weintrauben hell kernlos", "kg", "obst")
+    cid = catalog.add_canonical(db, "Weintrauben hell kernlos", "kg", "fruits")
     rewe = int(db.execute("SELECT id FROM chain WHERE code = 'rewe'").fetchone()["id"])
     lidl = int(db.execute("SELECT id FROM chain WHERE code = 'lidl'").fetchone()["id"])
     lines = (
@@ -37,6 +37,6 @@ def test_rewe_vs_lidl_grapes_per_kg(db: sqlite3.Connection) -> None:
         "ORDER BY chain_code"
     ).fetchall()
     assert [(r["chain_code"], r["p"], r["category_slug"]) for r in rows] == [
-        ("lidl", 358, "obst"),
-        ("rewe", 299, "obst"),
+        ("lidl", 358, "fruits"),
+        ("rewe", 299, "fruits"),
     ]

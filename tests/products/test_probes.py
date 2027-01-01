@@ -107,21 +107,21 @@ def test_deposit_lines_no_chain_product_pfand(cli_db: sqlite3.Connection) -> Non
     ).fetchall()
     assert rows
     assert all(r["chain_product_id"] is None for r in rows)
-    assert {line_category_slug(LineType(r["line_type"]), None) for r in rows} == {"pfand"}
+    assert {line_category_slug(LineType(r["line_type"]), None) for r in rows} == {"deposit"}
 
 
 def test_set_category_cli_end_to_end(cli_db: sqlite3.Connection) -> None:  # noqa: F811
     cp = _cp(cli_db, "Foo")
     cid = catalog.add_canonical(cli_db, "Foo", "kg")
-    r = runner.invoke(app, ["products", "set-category", str(cp), "obst"])
+    r = runner.invoke(app, ["products", "set-category", str(cp), "fruits"])
     assert r.exit_code == 0, r.output
-    r = runner.invoke(app, ["canonical", "set-category", str(cid), "pfand"])
+    r = runner.invoke(app, ["canonical", "set-category", str(cid), "deposit"])
     assert r.exit_code == 0, r.output
     q = "SELECT cat.slug AS s FROM {t} AS x JOIN category AS cat ON cat.id = x.category_id"
-    assert cli_db.execute(q.format(t="chain_product")).fetchone()["s"] == "obst"
-    assert cli_db.execute(q.format(t="canonical_product")).fetchone()["s"] == "pfand"
+    assert cli_db.execute(q.format(t="chain_product")).fetchone()["s"] == "fruits"
+    assert cli_db.execute(q.format(t="canonical_product")).fetchone()["s"] == "deposit"
     assert runner.invoke(app, ["products", "set-category", str(cp), "nope"]).exit_code != 0
-    assert runner.invoke(app, ["products", "set-category", "999", "obst"]).exit_code != 0
+    assert runner.invoke(app, ["products", "set-category", "999", "fruits"]).exit_code != 0
 
 
 @pytest.mark.parametrize(

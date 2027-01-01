@@ -14,6 +14,7 @@ from rich.table import Table
 
 from price_tracker.config import load_settings
 from price_tracker.db.connection import connect
+from price_tracker.db.migrate import apply_migrations
 from price_tracker.db.seed import seed_categories
 from price_tracker.domain.money import format_eur
 from price_tracker.parsing.service import transaction
@@ -104,6 +105,7 @@ def categories_reseed() -> None:
             resources.files("price_tracker").joinpath("data/categories.toml")
         ) as path,
     ):
+        apply_migrations(conn)  # a pending slug rename must run before the upsert by slug
         n = seed_categories(conn, path)
     console.print(f"Reseeded {n} categories.")
 

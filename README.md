@@ -62,7 +62,9 @@ Run `uv run ptrack <command> --help` for all options.
 
 A canonical product has one English name (unique) and two optional translations, German and
 Portuguese. The translations are shown in `canonical list` and also help `match review` suggest
-the product; accents are ignored when comparing. Categories have names in all three languages.
+the product; accents are ignored when comparing. Categories have names in all three
+languages and an English slug (`vegetables`, `bread-small`); commands and prompts take the slug, see
+`ptrack categories list`. After an update, run `ptrack init` once to convert older German slugs.
 
 - `match review` asks for the English name first, then the translations. The receipt name is the
   default for the language of the chain's country; enter `-` to leave that translation empty.

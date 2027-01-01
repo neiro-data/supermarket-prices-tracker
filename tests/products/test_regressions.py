@@ -47,7 +47,7 @@ def test_cola_pack_sizes_are_two_chain_products(db: sqlite3.Connection) -> None:
     big = get_or_create_chain_product(db, rewe, "Cola 1,5l", False)
     assert small != big
     assert get_or_create_chain_product(db, rewe, "COLA 330ml", False) == small
-    cid = catalog.add_canonical(db, "Cola", "l", "getraenke")
+    cid = catalog.add_canonical(db, "Cola", "l", "beverages")
     _line(db, "rewe", small, 1000, "pc", 99)
     _line(db, "rewe", big, 1000, "pc", 149)
     assign(db, small, cid, "manual", False)
@@ -74,16 +74,16 @@ def test_suggest_ignores_pack_and_rules_cover_packs(db: sqlite3.Connection) -> N
 
 def test_line_category_and_effective(db: sqlite3.Connection) -> None:
     rewe = _chain(db, "rewe")
-    assert line_category_slug(LineType.DEPOSIT, None) == "pfand"
-    assert line_category_slug(LineType.DEPOSIT_RETURN, "obst") == "pfand"
-    assert line_category_slug(LineType.ITEM, "obst") == "obst"
+    assert line_category_slug(LineType.DEPOSIT, None) == "deposit"
+    assert line_category_slug(LineType.DEPOSIT_RETURN, "fruits") == "deposit"
+    assert line_category_slug(LineType.ITEM, "fruits") == "fruits"
     assert line_category_slug(LineType.ITEM, None) is None
-    cid = catalog.add_canonical(db, "X", "l", "obst")
+    cid = catalog.add_canonical(db, "X", "l", "fruits")
     other = get_or_create_chain_product(db, rewe, "Foo", False)
     assign(db, other, cid, "manual", False)
-    assert effective_category_slug(db, other) == "obst"
+    assert effective_category_slug(db, other) == "fruits"
     with pytest.raises(ValueError):
-        set_category(db, "obst")
+        set_category(db, "fruits")
 
 
 def test_base_quantity_pc_canonical_rejects_weight_pack() -> None:
