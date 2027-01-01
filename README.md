@@ -37,6 +37,11 @@ name within one chain (never on the number alone). Unmapped products get a provi
 quantity and price per base unit (`price_base_unit` in `v_line_effective`); price reports
 still include mapped products only.
 
+All `review` edits go through one service (`src/price_tracker/review/service.py`). Renaming an
+item keeps its article number. `review set --store-city` never edits a store that other receipts
+use: the receipt gets another store, or the command fails if the database cannot hold a separate
+copy (same chain, street and postal code).
+
 ## Commands
 
 | Command | Purpose |
