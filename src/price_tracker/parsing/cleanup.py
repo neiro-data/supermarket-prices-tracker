@@ -7,8 +7,13 @@ Invariants:
 - Price, quantity and VAT tokens are never stripped (the edge junk set excludes
   ``* - , . x % € /``). ``lead_noise`` additionally removes punctuation, but only
   in front of an article number.
-- Exceptions: ``vat_four`` rewrites a misread VAT code, and ``name_tail`` removes
-  punctuation before a price, only on article-number lines.
+- Exceptions, only on article-number lines: ``vat_four`` rewrites a misread VAT
+  code, ``name_tail`` removes punctuation before a price, and ``vat_stray`` drops
+  one stray character (which may be a digit) after the VAT code.
+- Punctuation repairs never change a digit: ``article_dot`` (after a six-digit
+  article number), ``weight_dot`` (after ``kg x``) and ``dot_decimal`` (line-final
+  ``d.dd`` to ``d,dd``, only with a VAT code or a leading total keyword, so that
+  dates and times are not read as prices).
 """
 
 from __future__ import annotations
@@ -44,6 +49,13 @@ _LEAD_NOISE_RE = re.compile(
 _ARTICLE_LINE_RE = re.compile(r"\d{5,7}\s")
 _END_PRICE_RE = re.compile(r"(?<![\d,])-?\d{1,4},\d{2}-?(?:\s*[A-Z]{1,2})?\s*\*?$")
 _NAME_TAIL_JUNK = frozenset(":;~|_")
+# A line-final "d.dd". Not after O, which o_for_zero would rewrite on a second pass.
+_DOT_PRICE = r"(?<![\d.,Oo])(\d{1,4})\.(\d{2})"
+_DOT_VAT_RE = re.compile(_DOT_PRICE + r"(?=-?\s*[A-D][x%*|\s]*$)")
+_DOT_TOTAL_RE = re.compile(_DOT_PRICE + r"(?=(?:-?\s*[A-D][x%*|\s]*|-?\s*)$)")
+_TOTAL_LEAD_RE = re.compile(
+    r"^\s*(?:summe|total|zu zahlen|gesamtbetrag|aldi preis)\b", re.IGNORECASE
+)
 
 
 def _quotes(line: str) -> str:
@@ -76,6 +88,18 @@ def _vat_tail(line: str) -> str:
     return _VAT_TAIL_RE.sub(repl, line)
 
 
+def _dot_decimal(line: str) -> str:
+    rx = _DOT_TOTAL_RE if _TOTAL_LEAD_RE.match(line) else _DOT_VAT_RE
+
+    def repl(m: re.Match[str]) -> str:
+        # Without a word before it, the number is not evidently a price.
+        if not any(c.isalpha() for c in line[: m.start()]):
+            return m.group()
+        return f"{m.group(1)},{m.group(2)}"
+
+    return rx.sub(repl, line)
+
+
 def _name_tail(line: str) -> str:
     price = _END_PRICE_RE.search(line)
     if price is None or _ARTICLE_LINE_RE.match(line) is None:
@@ -105,7 +129,18 @@ RULES: tuple[Rule, ...] = (
     _sub("l_for_one", r"(?<=\d)[lI](?=\d)", "1"),
     # After the digit fixes, so a misread article number is recognised on the first pass.
     _sub("lead_noise", _LEAD_NOISE_RE.pattern, ""),
+    # Before the rules that only act on article-number lines.
+    _sub("article_dot", r"^(\d{6})[.,:](?=[^\W\d_])", r"\1 "),
+    # Before weight_dot, which needs a comma price.
+    Rule("dot_decimal", _dot_decimal),
+    _sub("weight_dot", r"(?<=[kK][gG])\s*x\s*[.,:]\s+(?=\d+,\d{2})", " x "),
     _sub("vat_four", r"^(\d{5,7}\s.*\s-?\d{1,4},\d{2})\s+4\s*$", r"\1 A"),
+    # Before vat_tail, which then sees a line without the stray character.
+    _sub(
+        "vat_stray",
+        r"^(\d{5,7}\s.*\s-?\d{1,4},\d{2}-?)\s*([A-D])\s+[^\s*x%|\-\u2010-\u2015\u2212]$",
+        r"\1 \2",
+    ),
     # Before name_tail, which needs a clean VAT tail to find the price.
     Rule("vat_tail", _vat_tail),
     # Before g_for_nine, which needs the price directly after the pack size.

@@ -46,7 +46,13 @@ def test_parse_stores_receipt_lines_and_products(cli_db: sqlite3.Connection) -> 
 
 
 def test_set_line_accept_flow(cli_db: sqlite3.Connection) -> None:
-    rid = parse_source_file(cli_db, add_source(cli_db, "ocr_noisy_lidl", 85.0))
+    source_id = add_source(cli_db, "ocr_noisy_lidl", 85.0)
+    # cleanup reads the fixture's dot price, so blank it to keep one line missing
+    cli_db.execute(
+        "UPDATE source_file SET raw_text = replace(raw_text, '0.49 B', '') WHERE id = ?",
+        (source_id,),
+    )
+    rid = parse_source_file(cli_db, source_id)
     assert cli_db.execute("SELECT status FROM receipt").fetchone()["status"] == "needs_review"
     assert runner.invoke(app, ["review", "accept", str(rid)]).exit_code == 1
     res = runner.invoke(
