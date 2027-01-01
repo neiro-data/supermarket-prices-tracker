@@ -65,6 +65,7 @@ Photos are first cropped to the receipt paper (bright, low-saturation region). I
 `--text file.txt` skips images/OCR and traces a plain-text receipt (handy for fixtures).
 For OCR output (and `--text` input) the report shows a `cleaned` text stage next to `raw`, and the line trace lists which cleanup rules fired per line. The parser sees the cleaned text; `raw_text` in the DB is never changed and PDF text layers are not cleaned. `--no-clean` skips cleanup.
 Box colours are confidence bands: green >= 80, amber 60-79, red < 60.
+The parsed-lines table also shows `pack` (size read from the name), `per unit` (item price per kg, l or piece, with discounts not applied) and `note` (how a recovered value was obtained). `per unit` can also differ from the DB value when the canonical product's base unit or a stored pack size differs from what the name shows.
 
 ## Enrichment (Open Food Facts)
 
