@@ -97,3 +97,49 @@ def test_aldi_splits_article_after_ocr_noise() -> None:
         ("100012", "Birnen lose"),
         ("100013", "Skyr Natur 450g"),
     ]
+
+
+def test_aldi_receipt_with_ocr_defects_parses_end_to_end() -> None:
+    # Arrange: invented receipt with a misread header, quantity line, VAT code,
+    # stray colon and total label.
+    text = "\n".join(
+        (
+            "Aldi 5xd",
+            "Musterweg 1",
+            "12345 Beispielstadt",
+            "2 x q 1,11",
+            "100010 Testkeks 2,22 A",
+            "100011 Probewaffel 0,99 4",
+            "100012 Mustersaft : 1,79 A",
+            "100013 Testbirnen 1,50 A",
+            "0,500 kg x 3,00 EUR/kg",
+            "ALDIT PREIS 6,50",
+        )
+    )
+
+    # Act
+    cleaned = clean_ocr_text(text)
+    chain = detect_chain(cleaned, load_chain_infos())
+    assert chain is not None
+    parsed = PARSERS[chain.parser_profile].parse(cleaned, chain.code)
+
+    # Assert
+    assert (parsed.chain_code, parsed.parser_profile) == ("aldi_sued", "aldi")
+    assert parsed.total_cents == 650
+    assert [
+        (
+            ln.article_no,
+            ln.name,
+            ln.quantity_milli,
+            ln.quantity_unit.value,
+            ln.unit_price_cents,
+            ln.line_total_cents,
+        )
+        for ln in parsed.lines
+    ] == [
+        ("100010", "Testkeks", 2000, "pc", 111, 222),
+        ("100011", "Probewaffel", 1000, "pc", None, 99),
+        ("100012", "Mustersaft", 1000, "pc", None, 179),
+        ("100013", "Testbirnen", 500, "kg", 300, 150),
+    ]
+    assert sum(ln.line_total_cents for ln in parsed.lines) == parsed.total_cents
