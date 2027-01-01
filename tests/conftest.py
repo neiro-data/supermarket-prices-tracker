@@ -1,3 +1,4 @@
+import os
 import shutil
 import sqlite3
 from collections.abc import Iterator
@@ -22,7 +23,8 @@ def db(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     conn.close()
 
 
-_INBOX = Path(__file__).resolve().parents[1] / "data" / "inbox"
+_DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+_INBOX = Path(os.getenv("PTRACK_DATA_DIR") or _DEFAULT_DATA_DIR) / "inbox"
 _IMG_SUFFIXES = {".jpg", ".jpeg", ".png", ".heic"}
 
 
@@ -37,7 +39,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         (
             "local_receipts",
             _INBOX.is_dir() and any(p.suffix.lower() in _IMG_SUFFIXES for p in _INBOX.iterdir()),
-            "no photos in data/inbox/",
+            "no photos in the data inbox",
         ),
     ]
     for keyword, available, reason in checks:
