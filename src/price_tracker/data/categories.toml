@@ -181,9 +181,9 @@ name_de = "Snacks"
 name_en = "Snacks"
 name_pt = "Snacks"
 
-[categories.snacks-sweets.children.dessert]
-name_de = "Dessert"
-name_en = "Dessert"
+[categories.dessert]
+name_de = "Desserts"
+name_en = "Desserts"
 name_pt = "Sobremesas"
 
 [categories.ready-meal]

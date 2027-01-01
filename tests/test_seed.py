@@ -8,7 +8,7 @@ from price_tracker.db.seed import seed_categories, seed_chains
 
 
 def test_counts(db: sqlite3.Connection) -> None:
-    assert db.execute("SELECT COUNT(*) FROM category WHERE parent_id IS NULL").fetchone()[0] == 13
+    assert db.execute("SELECT COUNT(*) FROM category WHERE parent_id IS NULL").fetchone()[0] == 14
     assert db.execute("SELECT COUNT(*) FROM chain").fetchone()[0] == 21
     assert db.execute("SELECT COUNT(*) FROM category WHERE slug = 'deposit'").fetchone()[0] == 1
 
