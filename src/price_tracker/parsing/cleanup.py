@@ -7,6 +7,8 @@ Invariants:
 - Price, quantity and VAT tokens are never stripped (the edge junk set excludes
   ``* - , . x % € /``). ``lead_noise`` additionally removes punctuation, but only
   in front of an article number.
+- Exceptions: ``vat_four`` rewrites a misread VAT code, and ``name_tail`` removes
+  punctuation before a price, only on article-number lines.
 """
 
 from __future__ import annotations
@@ -39,6 +41,9 @@ _LEAD_NOISE_RE = re.compile(
     # Article number, then a name - not a lone "x" multiplier.
     r"(?=\d{5,7}\s+(?![xX](?:\s|\d|$))[^\W\d_])"
 )
+_ARTICLE_LINE_RE = re.compile(r"\d{5,7}\s")
+_END_PRICE_RE = re.compile(r"(?<![\d,])-?\d{1,4},\d{2}-?(?:\s*[A-Z]{1,2})?\s*\*?$")
+_NAME_TAIL_JUNK = frozenset(":;~|_")
 
 
 def _quotes(line: str) -> str:
@@ -71,6 +76,19 @@ def _vat_tail(line: str) -> str:
     return _VAT_TAIL_RE.sub(repl, line)
 
 
+def _name_tail(line: str) -> str:
+    price = _END_PRICE_RE.search(line)
+    if price is None or _ARTICLE_LINE_RE.match(line) is None:
+        return line
+    name = line[: price.start()].rstrip()
+    out = name
+    while (
+        (parts := out.rsplit(maxsplit=1)) and len(parts) == 2 and set(parts[1]) <= _NAME_TAIL_JUNK
+    ):
+        out = parts[0]
+    return line if out == name else f"{out} {line[price.start() :]}"
+
+
 RULES: tuple[Rule, ...] = (
     Rule("quotes", _quotes),
     Rule("edge_junk", _edge_junk),
@@ -87,6 +105,12 @@ RULES: tuple[Rule, ...] = (
     _sub("l_for_one", r"(?<=\d)[lI](?=\d)", "1"),
     # After the digit fixes, so a misread article number is recognised on the first pass.
     _sub("lead_noise", _LEAD_NOISE_RE.pattern, ""),
+    _sub("vat_four", r"^(\d{5,7}\s.*\s-?\d{1,4},\d{2})\s+4\s*$", r"\1 A"),
+    # Before name_tail, which needs a clean VAT tail to find the price.
+    Rule("vat_tail", _vat_tail),
+    # Before g_for_nine, which needs the price directly after the pack size.
+    Rule("name_tail", _name_tail),
+    _sub("aldi_total", r"^\s*ALD[A-Zl1|]{1,2}\s+PREIS\b(?=.*\d,\d{2}\s*$)", "ALDI PREIS"),
     _sub(
         "g_for_nine",
         r"(?<=[^\W\d_] )([1-9]\d[05]|1000)9(?=\s+-?\d{1,4},\d{2}(?!\d))",
@@ -94,7 +118,7 @@ RULES: tuple[Rule, ...] = (
     ),
     _sub("unit_kg", r"EUR\s*/\s*k[a-z]\b", "EUR/kg"),
     _sub("qty_dash", r"(\d)\s*x\s*-\s+(\d)", r"\1 x \2"),
-    Rule("vat_tail", _vat_tail),
+    _sub("qty_letter", r"^(\s*\d{1,2}\s*[xX])\s+[a-z]\s+(?=\d{1,3},\d{2}[\s.]*$)", r"\1 "),
 )
 
 CLEANED_METHODS: frozenset[str] = frozenset({"ocr", "text"})

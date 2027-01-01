@@ -36,6 +36,22 @@ CASES = [
     ("100013 Skyr Natur 4509 1,19 A", "100013 Skyr Natur 450g 1,19 A", {"g_for_nine"}),
     ("Quark 2509 1,29 A", "Quark 250g 1,29 A", {"g_for_nine"}),
     ("Mehl 10009 0,99 A", "Mehl 1000g 0,99 A", {"g_for_nine"}),
+    ("100010 Testkeks 1,00 4", "100010 Testkeks 1,00 A", {"vat_four"}),
+    ("100010 Testrabatt -1,00  4 ", "100010 Testrabatt -1,00 A", {"vat_four"}),
+    ("100010 Testkeks : 1,00 A", "100010 Testkeks 1,00 A", {"name_tail"}),
+    ("100010 Testkeks ; | ~ 1,00 A", "100010 Testkeks 1,00 A", {"name_tail"}),
+    ("100010 Testkeks _: -1,00", "100010 Testkeks -1,00", {"name_tail"}),
+    ("100010 Testkeks : 1,00 A x", "100010 Testkeks 1,00 A*", {"vat_tail", "name_tail"}),
+    ("ALDIT PREIS 9,99", "ALDI PREIS 9,99", {"aldi_total"}),
+    ("ALDl PREIS 9,99", "ALDI PREIS 9,99", {"aldi_total"}),
+    ("ALD| PREIS 9,99", "ALDI PREIS 9,99", {"aldi_total"}),
+    ("2 x q 1,00 .", "2 x 1,00 .", {"qty_letter"}),
+    ("3 X k 2,22", "3 X 2,22", {"qty_letter"}),
+    (
+        "100010 Testkeks 2509 : 1,00 4",
+        "100010 Testkeks 250g 1,00 A",
+        {"vat_four", "name_tail", "g_for_nine"},
+    ),
 ]
 
 NEGATIVES = [
@@ -59,6 +75,24 @@ NEGATIVES = [
     "- 10000 x 2",
     "-" * 60,
     "*" * 60,
+    # vat_four
+    "Testkeks 1,00 4",
+    "100010 Testkeks 4",
+    "100010 Testkeks 1,00 B",
+    "12345 Beispielstadt",
+    # name_tail
+    "Testkeks : 1,00 A",
+    "100010 Testkeks: 1,00 A",
+    "100010 Testkeks - 1,00 A",
+    "100010 Testkeks . 1,00 A",
+    # aldi_total
+    "ALDI PREIS 5,00",
+    "ALDI PREISVORTEIL 1,00",
+    "ALDIT PREIS 1,00 A",
+    # qty_letter
+    "2 x 1,00",
+    "Testkeks 2 x q 1,00",
+    "2 x q 1,00 A",
 ]
 
 
@@ -168,3 +202,25 @@ def test_lead_noise_keeps_dash_before_multiplier(line: str) -> None:
     once = clean_ocr_text(line)
     assert once.startswith("- 10000")
     assert clean_ocr_text(once) == once
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("100010 " + "1,00 " * 2000 + "x", id="vat_four-prices"),
+        pytest.param("100010 Testkeks 1,00" + " " * 2000 + "4x", id="vat_four-spaces"),
+        pytest.param("100010 Testkeks " + ": " * 2000 + "1,00 A", id="name_tail-junk"),
+        pytest.param("100010 Testkeks 1,00" + " " * 2000 + "x", id="name_tail-spaces"),
+        pytest.param("ALDIT" + " " * 2000 + "PREIS " + "1,00 " * 2000 + "x", id="aldi_total"),
+        pytest.param("2 x q 1,00" + " ." * 2000 + "x", id="qty_letter-tail"),
+        pytest.param("2 x" + " " * 2000 + "q" + " " * 2000 + "x", id="qty_letter-spaces"),
+    ],
+)
+def test_new_rules_long_input_does_not_backtrack(line: str) -> None:
+    # Arrange: long near-miss input. Catastrophic backtracking would hang here.
+
+    # Act
+    out, _ = clean_line(line)
+
+    # Assert
+    assert clean_line(out)[0] == out
