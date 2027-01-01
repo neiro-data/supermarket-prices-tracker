@@ -7,6 +7,7 @@ import pytest
 from price_tracker.domain.models import ParsedReceipt
 from price_tracker.parsing import profiles  # noqa: F401
 from price_tracker.parsing.base import PARSERS
+from price_tracker.parsing.cleanup import clean_ocr_text
 from price_tracker.parsing.detect import detect_chain, load_chain_infos
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "receipts"
@@ -71,3 +72,28 @@ def test_aldi_quantity_prefix_applies_to_next_item() -> None:
         2000,
         99,
     )
+
+
+def test_aldi_splits_article_after_ocr_noise() -> None:
+    text = "\n".join(
+        (
+            "ALDI SÜD",
+            "Musterweg 1",
+            "12345 Beispielstadt",
+            "; 100010 Kirschtomaten 250g 1,49 A",
+            "- 100011 Snack-Paprika 1,29 A",
+            "I  — . 100012 Birnen lose 0,71 A",
+            "100013 Skyr Natur 4509 1,19 A",
+            "SUMME EUR 4,68",
+        )
+    )
+    chain = detect_chain(text, load_chain_infos())
+    assert chain is not None
+    assert chain.parser_profile == "aldi"
+    parsed = PARSERS["aldi"].parse(clean_ocr_text(text), chain.code)
+    assert [(ln.article_no, ln.name) for ln in parsed.lines] == [
+        ("100010", "Kirschtomaten 250g"),
+        ("100011", "Snack-Paprika"),
+        ("100012", "Birnen lose"),
+        ("100013", "Skyr Natur 450g"),
+    ]

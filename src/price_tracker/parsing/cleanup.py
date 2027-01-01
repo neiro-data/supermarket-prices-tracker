@@ -4,8 +4,9 @@ Invariants:
 - Rules work per line: one line in, one line out. The line count never changes
   (a fully stripped line stays as ``""``).
 - Cleanup is idempotent: ``clean(clean(t)) == clean(t)``.
-- Price, quantity and VAT tokens are never stripped (the junk set excludes
-  ``* - , . x % € /``).
+- Price, quantity and VAT tokens are never stripped (the edge junk set excludes
+  ``* - , . x % € /``). ``lead_noise`` additionally removes punctuation, but only
+  in front of an article number.
 """
 
 from __future__ import annotations
@@ -32,6 +33,12 @@ def _sub(name: str, pattern: str, repl: str) -> Rule:
 _QUOTE_RE = re.compile(f"( ?)[{_QUOTES}]+( ?)")
 _LEAD_LETTER_RE = re.compile(r"^[a-wyz]\s+(?=\d)")
 _VAT_TAIL_RE = re.compile(r"(?<![\d,])(-?\d{1,4},\d{2}-?)\s*([A-D])\s*([*\s]*[x%|][x%*|\s]*)$")
+# One junk character per repetition: nesting "+" here backtracks exponentially on rulers.
+_LEAD_NOISE_RE = re.compile(
+    r"^\s*(?:(?:[^\w\s]|_|[A-WYZa-wyz](?=\s))\s*)+"
+    # Article number, then a name - not a lone "x" multiplier.
+    r"(?=\d{5,7}\s+(?![xX](?:\s|\d|$))[^\W\d_])"
+)
 
 
 def _quotes(line: str) -> str:
@@ -78,6 +85,13 @@ RULES: tuple[Rule, ...] = (
         ),
     ),
     _sub("l_for_one", r"(?<=\d)[lI](?=\d)", "1"),
+    # After the digit fixes, so a misread article number is recognised on the first pass.
+    _sub("lead_noise", _LEAD_NOISE_RE.pattern, ""),
+    _sub(
+        "g_for_nine",
+        r"(?<=[^\W\d_] )([1-9]\d[05]|1000)9(?=\s+-?\d{1,4},\d{2}(?!\d))",
+        r"\1g",
+    ),
     _sub("unit_kg", r"EUR\s*/\s*k[a-z]\b", "EUR/kg"),
     _sub("qty_dash", r"(\d)\s*x\s*-\s+(\d)", r"\1 x \2"),
     Rule("vat_tail", _vat_tail),
