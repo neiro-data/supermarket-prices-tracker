@@ -30,6 +30,12 @@ CASES = [
     ("2x - 1,19", "2 x 1,19", {"qty_dash"}),
     ("SUMME “EUR 33, 06", "SUMME EUR 33,06", {"quotes", "decimal_join"}),
     ("Kellogg’s", "Kelloggs", {"quotes"}),
+    ("; 100010 Kirschtomaten 250g 1,49 A", "100010 Kirschtomaten 250g 1,49 A", {"lead_noise"}),
+    ("- 100011 Snack-Paprika 1,29 A", "100011 Snack-Paprika 1,29 A", {"lead_noise"}),
+    ("I  — . 100012 Birnen lose 0,71 A", "100012 Birnen lose 0,71 A", {"lead_noise"}),
+    ("100013 Skyr Natur 4509 1,19 A", "100013 Skyr Natur 450g 1,19 A", {"g_for_nine"}),
+    ("Quark 2509 1,29 A", "Quark 250g 1,29 A", {"g_for_nine"}),
+    ("Mehl 10009 0,99 A", "Mehl 1000g 0,99 A", {"g_for_nine"}),
 ]
 
 NEGATIVES = [
@@ -44,6 +50,15 @@ NEGATIVES = [
     "Datum: 12.10.26 17:05",
     "POLO 1,99 A",
     "PFAND 0,25 EUR 0,25 A *",
+    "- 0,274 kg x 2,29 EUR/kg",
+    "Wein 2019 5,99 A",
+    "Joghurt 6009",
+    "Hauptstr. 1009",
+    "100002 Butter 1,59 B",
+    "x 123456 Foo 1,00 A",
+    "- 10000 x 2",
+    "-" * 60,
+    "*" * 60,
 ]
 
 
@@ -110,3 +125,46 @@ def test_synthetic_ocr_fixture() -> None:
         "SUMME EUR 33,06",
     ):
         assert expected in lines, expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Rabatt -0,40",
+        "2 x 1,19",
+        "12345 Beispielstadt",
+        "Testtee 10509 1,00",
+        "Testtee 959 1,00",
+        "Testtee 4519 1,00",
+    ],
+)
+def test_new_rules_leave_line_alone(line: str) -> None:
+    assert clean_line(line) == (line, ())
+
+
+@pytest.mark.parametrize("unit", ["-*_=. ", "- ", "_ ", "a "])
+def test_lead_noise_long_ruler_does_not_backtrack(unit: str) -> None:
+    # Exponential backtracking would hang here rather than fail an assertion.
+    for tail in ("", " 1234 Foo"):
+        clean_line(unit * 2000 + tail)
+
+
+@pytest.mark.parametrize("line", ["- 1O0010 Testkeks 1,00 A", "- 10l010 Testkeks 1,00 A"])
+def test_lead_noise_idempotent_with_misread_article_digit(line: str) -> None:
+    once = clean_ocr_text(line)
+    assert clean_ocr_text(once) == once
+
+
+@pytest.mark.parametrize("name", ["Xylit", "XXL Testwurst", "X-Mas Testkeks"])
+def test_lead_noise_strips_before_name_starting_with_x(name: str) -> None:
+    assert clean_line(f"; 100010 {name} 1,00 A") == (f"100010 {name} 1,00 A", ("lead_noise",))
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["- 10000 x 2", "- 10000 X 2", "- 10000 x2", "- 10000 x", "- 10000x 2", "- 10000x- 2"],
+)
+def test_lead_noise_keeps_dash_before_multiplier(line: str) -> None:
+    once = clean_ocr_text(line)
+    assert once.startswith("- 10000")
+    assert clean_ocr_text(once) == once
