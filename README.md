@@ -27,7 +27,8 @@ uv run ptrack init                      # create data dirs, run migrations, seed
 
 1. Drop receipts into `data/inbox/`.
 2. `ptrack ingest` — extract text and store each file once.
-3. `ptrack review list` / `review show` / `review accept` — check and correct parsed receipts.
+3. `ptrack review list` / `review show` / `review accept` — check and correct parsed receipts
+   (`ptrack review edit` does it in a browser window).
 4. `ptrack match run`, then `ptrack match review` — map chain products to canonical products.
 5. `ptrack report …` or `ptrack dashboard` — spending and price analytics.
 6. Optional: `ptrack enrich run` — add Open Food Facts data for products that have an EAN.
@@ -42,6 +43,15 @@ item keeps its article number. `review set --store-city` never edits a store tha
 use: the receipt gets another store, or the command fails if the database cannot hold a separate
 copy (same chain, street and postal code).
 
+`review edit` serves a window on `127.0.0.1` (port 8502) and opens it in the browser: the receipt
+image (or what the OCR saw) on the left, the editable header and lines on the right. Without an ID
+it steps through all `needs_review` receipts. It edits the stored table and never re-parses or
+changes the raw OCR text. **Save** keeps the status, **Save & accept** also confirms the receipt
+(only if the checks pass; the sum of the lines may differ from
+the total by 1 cent), **Discard** drops unsaved edits. End with **Close** in the
+window (it asks first if edits are unsaved) or Ctrl+C in the terminal; both print what was saved.
+Retyping a line to `item` links no product unless you type a product name.
+
 ## Commands
 
 | Command | Purpose |
@@ -52,6 +62,7 @@ copy (same chain, street and postal code).
 | `dashboard [--port]` | Serve the read-only Streamlit dashboard |
 | `db status` | List applied migrations |
 | `review list/show/set/line/add-line/delete-line/accept/reparse` | Review and correct parsed receipts |
+| `review edit [RECEIPT_ID] [--port]` | Correct receipts next to their image in a local window |
 | `categories list/add/reseed` | Manage the category taxonomy (German, English, Portuguese names) |
 | `canonical list/add/rename/set-category/merge` | Manage canonical products (English name, `--name-de`, `--name-pt`) |
 | `products list/set-ean/set-category/set-pack` | Inspect and edit chain products |

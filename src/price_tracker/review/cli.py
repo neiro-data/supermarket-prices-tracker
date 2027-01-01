@@ -1,9 +1,18 @@
 """`ptrack review ...` — inspect and correct parsed receipts."""
 
+import os
+import signal
+import socket
 import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import webbrowser
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from pathlib import Path
 from typing import Annotated, cast
 
 import typer
@@ -275,3 +284,137 @@ def reparse(
             parse_source_file(conn, row["source_id"])
             done += 1
     console.print(f"reparsed={done} skipped_confirmed={skipped}")
+
+
+def _port_is_free(port: int) -> bool:
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def _wait_until_serving(proc: subprocess.Popen[bytes], port: int, timeout: float = 60) -> bool:
+    """Wait until the server accepts connections, exits, or `timeout` passes.
+
+    Returns:
+        True if the server accepts connections.
+    """
+    deadline = time.monotonic() + timeout
+    while proc.poll() is None and time.monotonic() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                return True
+        except OSError:
+            time.sleep(0.2)
+    return False
+
+
+@contextmanager
+def _signals_as_interrupt() -> Iterator[None]:
+    """Treat SIGTERM and SIGHUP like Ctrl+C, so the server is stopped before exiting."""
+    names = ("SIGTERM", "SIGHUP")  # Windows has no SIGHUP
+    signums = [getattr(signal, name) for name in names if hasattr(signal, name)]
+    # an ignored signal (e.g. SIGHUP under nohup) stays ignored
+    previous = {n: h for n in signums if (h := signal.getsignal(n)) != signal.SIG_IGN}
+
+    def interrupt(signum: int, frame: object) -> None:
+        for n in previous:
+            signal.signal(n, signal.SIG_IGN)  # a repeat must not cut the cleanup short
+        raise KeyboardInterrupt
+
+    for n in previous:
+        signal.signal(n, interrupt)
+    try:
+        yield
+    finally:
+        for n, handler in previous.items():
+            signal.signal(n, handler)
+
+
+def _stop(proc: subprocess.Popen[bytes]) -> None:
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
+@review_app.command()
+def edit(
+    receipt_id: Annotated[int | None, typer.Argument()] = None,
+    port: Annotated[int, typer.Option(help="Port to serve on.")] = 8502,
+) -> None:
+    """Correct receipts in a local browser window (default: all that need review)."""
+    settings = load_settings()
+    with _db() as conn, _errors():
+        if receipt_id is None:
+            ids = service.needs_review_ids(conn)
+        else:
+            ids = [service.load_receipt(conn, receipt_id).id]
+    if not ids:
+        console.print("No receipts need review.")
+        return
+    if not _port_is_free(port):
+        console.print(f"[red]Port {port} is in use; choose another with --port.[/red]")
+        raise typer.Exit(1)
+    app_path = Path(__file__).parent / "app.py"
+    with _signals_as_interrupt(), tempfile.TemporaryDirectory(prefix="ptrack-review-") as tmp:
+        done = Path(tmp) / "review.done"
+        env = os.environ | {
+            "PTRACK_DB_PATH": str(settings.db_path),
+            "PTRACK_DATA_DIR": str(settings.data_dir),
+            "PTRACK_REVIEW_IDS": ",".join(map(str, ids)),
+            "PTRACK_REVIEW_DONE": str(done),
+        }
+        # Fixed argv (no user-controlled strings besides the int port), no shell.
+        proc = subprocess.Popen(  # noqa: S603
+            [
+                sys.executable,
+                "-m",
+                "streamlit",
+                "run",
+                str(app_path),
+                "--server.address",
+                "127.0.0.1",
+                "--server.headless",
+                "true",
+                "--server.port",
+                str(port),
+                "--browser.gatherUsageStats",
+                "false",
+            ],
+            env=env,
+        )
+        failure = None
+        died = "The review server stopped unexpectedly."
+        try:
+            if _wait_until_serving(proc, port):
+                url = f"http://127.0.0.1:{port}"
+                console.print(f"Reviewing at {url} (Close in the window, or Ctrl+C here).")
+                webbrowser.open(url)
+                while not done.exists():
+                    if proc.poll() is not None:
+                        failure = died
+                        break
+                    time.sleep(0.3)
+                else:
+                    time.sleep(1)  # let the window show its closing message
+            elif proc.poll() is None:
+                failure = "The review server did not start in time."
+            else:
+                failure = died
+        except KeyboardInterrupt:
+            pass
+        finally:
+            _stop(proc)
+        log = done.with_suffix(".saved")
+        saved = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    for summary in saved or ["Nothing saved."]:
+        console.print(summary, markup=False)
+    if failure:
+        console.print(f"[red]{failure}[/red]")
+        raise typer.Exit(1)
