@@ -94,3 +94,40 @@ def test_list_and_show(cli_db: sqlite3.Connection) -> None:
     assert "aldi_sued" in runner.invoke(app, ["review", "list"]).output
     out = runner.invoke(app, ["review", "show", str(rid)]).output
     assert "Mineralwasser" in out and "raw text" in out
+
+
+def test_list_shows_file_and_reason_at_80_columns(
+    cli_db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source_id = add_source(cli_db, "lidl", 90.0)
+    name = "20200101_120000.jpg"
+    cli_db.execute("UPDATE source_file SET original_name = ? WHERE id = ?", (name, source_id))
+    rid = parse_source_file(cli_db, source_id)
+    reason = "invented reason [with brackets] that is much longer than one table column"
+    cli_db.execute(
+        "UPDATE receipt SET status = 'needs_review', review_reason = ?, chain_id = "
+        "(SELECT id FROM chain WHERE code = 'aldi_sued') WHERE id = ?",
+        (reason, rid),
+    )
+    monkeypatch.setenv("COLUMNS", "80")
+
+    res = runner.invoke(app, ["review", "list"])
+
+    assert res.exit_code == 0, res.output
+    row = next(line for line in res.output.splitlines() if name in line)
+    assert "needs_review" in row
+    assert "aldi_sued" in row
+    assert "…" not in res.output
+    assert f"Receipt {rid}: {reason}" in " ".join(res.output.split())
+
+
+def test_show_names_status_and_file(cli_db: sqlite3.Connection) -> None:
+    source_id = add_source(cli_db, "lidl", 90.0)
+    name = "scan 1 [front].jpg"
+    cli_db.execute("UPDATE source_file SET original_name = ? WHERE id = ?", (name, source_id))
+    rid = parse_source_file(cli_db, source_id)
+
+    res = runner.invoke(app, ["review", "show", str(rid)])
+
+    assert res.exit_code == 0, res.output
+    assert f"Receipt {rid} [parsed] file={name}" in " ".join(res.output.split())

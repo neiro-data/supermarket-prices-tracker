@@ -7,8 +7,10 @@ from datetime import datetime
 from typing import Annotated, cast
 
 import typer
+from rich.box import SIMPLE_HEAD
 from rich.console import Console
-from rich.table import Table
+from rich.markup import escape
+from rich.table import Column, Table
 
 from price_tracker.config import load_settings
 from price_tracker.db.connection import connect
@@ -81,27 +83,44 @@ def _amount(text: str) -> int:
 def list_receipts(
     status: Annotated[str | None, typer.Option("--status", help="Filter by status.")] = None,
 ) -> None:
-    """List receipts."""
+    """List receipts with their source file; review reasons follow the table."""
     with _db() as conn:
         rows = conn.execute(
             "SELECT r.id, r.status, r.purchased_at, c.code AS chain, r.total_cents, "
-            "r.lines_sum_cents, r.review_reason FROM receipt r "
+            "r.lines_sum_cents, r.review_reason, s.original_name FROM receipt r "
+            "INNER JOIN source_file s ON s.id = r.source_file_id "
             "LEFT JOIN chain c ON c.id = r.chain_id "
             "WHERE (? IS NULL OR r.status = ?) ORDER BY r.id",
             (status, status),
         ).fetchall()
-    table = Table("id", "status", "date", "chain", "total", "sum", "reason")
+    # fold, never cut: the file name is needed to find the photo
+    file = Column("file", min_width=19, overflow="fold")
+    table = Table(
+        "id",
+        file,
+        "status",
+        "date",
+        "chain",
+        "total",
+        "sum",
+        box=SIMPLE_HEAD,
+        pad_edge=False,
+        collapse_padding=True,
+    )
     for r in rows:
         table.add_row(
             str(r["id"]),
+            escape(r["original_name"]),
             r["status"],
-            r["purchased_at"] or "-",
+            (r["purchased_at"] or "-")[:10],
             r["chain"] or "-",
             format_eur(r["total_cents"]) if r["total_cents"] is not None else "-",
             format_eur(r["lines_sum_cents"]) if r["lines_sum_cents"] is not None else "-",
-            r["review_reason"] or "",
         )
     console.print(table)
+    for r in rows:
+        if r["review_reason"]:
+            console.print(f"[yellow]Receipt {r['id']}:[/yellow] {escape(r['review_reason'])}")
 
 
 @review_app.command()
@@ -116,16 +135,17 @@ def show(receipt_id: int) -> None:
             "WHERE l.receipt_id = ? ORDER BY l.line_no",
             (receipt_id,),
         ).fetchall()
-        raw = conn.execute(
-            "SELECT raw_text FROM source_file WHERE id = ?", (r["source_file_id"],)
-        ).fetchone()["raw_text"]
+        src = conn.execute(
+            "SELECT original_name, raw_text FROM source_file WHERE id = ?", (r["source_file_id"],)
+        ).fetchone()
     console.print(
-        f"Receipt {r['id']} [{r['status']}] chain_id={r['chain_id']} store_id={r['store_id']} "
+        f"Receipt {r['id']} \\[{r['status']}] file={escape(src['original_name'])} "
+        f"chain_id={r['chain_id']} store_id={r['store_id']} "
         f"date={r['purchased_at']} profile={r['parser_profile']} "
         f"confidence={r['parse_confidence']:.2f}"
     )
     if r["review_reason"]:
-        console.print(f"[yellow]Review: {r['review_reason']}[/yellow]")
+        console.print(f"[yellow]Review: {escape(r['review_reason'])}[/yellow]")
     table = Table("#", "type", "name", "qty", "unit", "unit price", "total", "for")
     for ln in lines:
         table.add_row(
@@ -145,7 +165,7 @@ def show(receipt_id: int) -> None:
         f"Total: {format_eur(total) if total is not None else '-'}"
     )
     console.print("--- raw text (first 40 lines) ---")
-    for text in raw.splitlines()[:40]:
+    for text in src["raw_text"].splitlines()[:40]:
         console.print(text, markup=False)
 
 
