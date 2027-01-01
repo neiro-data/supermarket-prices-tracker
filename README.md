@@ -32,6 +32,11 @@ uv run ptrack init                      # create data dirs, run migrations, seed
 5. `ptrack report …` or `ptrack dashboard` — spending and price analytics.
 6. Optional: `ptrack enrich run` — add Open Food Facts data for products that have an EAN.
 
+Where a receipt prints article numbers, they help link slightly different spellings of a
+name within one chain (never on the number alone). Unmapped products get a provisional base
+quantity and price per base unit (`price_base_unit` in `v_line_effective`); price reports
+still include mapped products only.
+
 ## Commands
 
 | Command | Purpose |

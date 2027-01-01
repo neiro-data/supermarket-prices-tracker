@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from price_tracker.domain.models import LineType, ParsedReceipt, Unit
 from price_tracker.parsing.cleanup import clean_ocr_text, should_clean
 from price_tracker.parsing.pipeline import parse_text
-from price_tracker.products.matching import auto_match_all
+from price_tracker.products.matching import auto_match_all, find_by_article
 from price_tracker.products.normalize import identity_key
 from price_tracker.products.units import parse_pack_size
 
@@ -33,7 +33,11 @@ def now_utc() -> str:
 
 
 def get_or_create_chain_product(
-    conn: sqlite3.Connection, chain_id: int, raw_name: str, is_weighed: bool
+    conn: sqlite3.Connection,
+    chain_id: int,
+    raw_name: str,
+    is_weighed: bool,
+    article_no: str | None = None,
 ) -> int:
     norm = identity_key(raw_name)
     row = conn.execute(
@@ -43,9 +47,13 @@ def get_or_create_chain_product(
     if row is not None:
         return int(row["id"])
     pack = parse_pack_size(raw_name)
+    if article_no is not None:
+        cp_id = find_by_article(conn, chain_id, norm, article_no, pack)
+        if cp_id is not None:
+            return cp_id
     cur = conn.execute(
         "INSERT INTO chain_product (chain_id, raw_name, normalized_name, is_weighed, "
-        "pack_size_milli, pack_unit) VALUES (?, ?, ?, ?, ?, ?)",
+        "pack_size_milli, pack_unit, article_no) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (
             chain_id,
             raw_name,
@@ -53,6 +61,7 @@ def get_or_create_chain_product(
             int(is_weighed),
             pack.amount_milli if pack else None,
             pack.unit.value if pack else None,
+            article_no,
         ),
     )
     return int(cur.lastrowid or 0)
@@ -138,17 +147,23 @@ def parse_source_file(conn: sqlite3.Connection, source_file_id: int) -> int:
                 (*header, now, receipt_id),
             )
             conn.execute("DELETE FROM receipt_line WHERE receipt_id = ?", (receipt_id,))
+        touched: set[int] = set()
         for ln in parsed.lines if parsed else ():
             cp_id: int | None = None
             if ln.line_type is LineType.ITEM and chain_id is not None:
                 cp_id = get_or_create_chain_product(
-                    conn, chain_id, ln.name or ln.raw_text.strip(), ln.quantity_unit is Unit.KG
+                    conn,
+                    chain_id,
+                    ln.name or ln.raw_text.strip(),
+                    ln.quantity_unit is Unit.KG,
+                    ln.article_no,
                 )
+                touched.add(cp_id)
             conn.execute(
                 "INSERT INTO receipt_line (receipt_id, line_no, raw_text, line_type, "
                 "chain_product_id, quantity_milli, quantity_unit, unit_price_cents, "
-                "line_total_cents, vat_code, applies_to_line_no) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "line_total_cents, vat_code, applies_to_line_no, article_no) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     receipt_id,
                     ln.line_no,
@@ -161,7 +176,19 @@ def parse_source_file(conn: sqlite3.Connection, source_file_id: int) -> int:
                     ln.line_total_cents,
                     ln.vat_code,
                     ln.applies_to_line_no,
+                    ln.article_no,
                 ),
             )
+        # most frequent line value wins (heals a misread first sighting); tie: keep current
+        conn.executemany(
+            "UPDATE chain_product SET article_no = COALESCE(("
+            "SELECT l.article_no FROM receipt_line AS l "
+            "INNER JOIN chain_product AS cur ON cur.id = l.chain_product_id "
+            "WHERE cur.id = chain_product.id AND l.article_no IS NOT NULL "
+            "GROUP BY l.article_no "
+            "ORDER BY COUNT(*) DESC, l.article_no IS cur.article_no DESC, l.article_no "
+            "LIMIT 1), article_no) WHERE id = ?",
+            [(cp,) for cp in touched],
+        )
         auto_match_all(conn)
     return receipt_id

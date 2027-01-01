@@ -1,5 +1,6 @@
 """Chain product -> canonical product matching: alias rules, EAN link, fuzzy suggestions, assign."""
 
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -13,6 +14,10 @@ from price_tracker.products.units import PackSize, base_quantity_for
 
 MatchSource = Literal["rule", "fuzzy", "manual", "ean"]
 _SAME_CATEGORY_BOOST = 5
+_ARTICLE_NAME_RATIO = 80
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,13 +155,57 @@ def suggest(
     return ranked[:limit]
 
 
+def find_by_article(
+    conn: sqlite3.Connection, chain_id: int, key: str, article_no: str, pack: PackSize | None
+) -> int | None:
+    """Chain product with this article number, a similar name and a compatible pack.
+
+    An article number may be misread, so it never links two products on its own.
+    """
+    name = key_name(key)
+    numbers = _NUMBER.findall(name)
+    packs: set[tuple[int, str]] = set()
+    best: tuple[float, int] | None = None
+    for r in conn.execute(
+        "SELECT id, normalized_name, pack_size_milli, pack_unit FROM chain_product "
+        "WHERE chain_id = ? AND article_no = ? ORDER BY id",
+        (chain_id, article_no),
+    ):
+        other_pack = (
+            (r["pack_size_milli"], r["pack_unit"])
+            if r["pack_size_milli"] is not None and r["pack_unit"] is not None
+            else None
+        )
+        if pack is not None and other_pack not in (None, (pack.amount_milli, pack.unit)):
+            continue
+        other = key_name(r["normalized_name"])
+        # `1.5%` and `3.5%` are different products however similar the rest of the name is
+        if _NUMBER.findall(other) != numbers:
+            continue
+        score = fuzz.ratio(name, other)
+        if score < _ARTICLE_NAME_RATIO:
+            continue
+        if other_pack is not None:
+            packs.add(other_pack)
+        if best is None or score > best[0]:
+            best = (score, int(r["id"]))
+    # without a pack on the line, candidates of different sizes leave no way to choose
+    if best is None or len(packs) > 1:
+        return None
+    logger.info("linked %r to chain_product %s by article number", key, best[1])
+    return best[1]
+
+
 def backfill_base_quantities(conn: sqlite3.Connection, chain_product_id: int | None = None) -> int:
-    """Fill `receipt_line.base_quantity_milli` for mapped chain products; return lines updated."""
+    """Fill `receipt_line.base_quantity_milli`; return lines updated.
+
+    Unmapped products get a provisional amount in the unit of their quantity or pack.
+    """
     sql = (
         "SELECT l.id, l.quantity_milli, l.quantity_unit, cp.pack_size_milli, cp.pack_unit, "
         "cp.is_weighed, c.base_unit FROM receipt_line AS l "
         "INNER JOIN chain_product AS cp ON cp.id = l.chain_product_id "
-        "INNER JOIN canonical_product AS c ON c.id = cp.canonical_product_id "
+        "LEFT JOIN canonical_product AS c ON c.id = cp.canonical_product_id "
         "WHERE l.line_type = 'item'"
     )
     params: tuple[int, ...] = ()
