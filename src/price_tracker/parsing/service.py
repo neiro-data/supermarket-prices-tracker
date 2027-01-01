@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from price_tracker.domain.models import LineType, ParsedReceipt, Unit
 from price_tracker.parsing.cleanup import clean_ocr_text, should_clean
 from price_tracker.parsing.pipeline import parse_text
+from price_tracker.parsing.stores import find_store
 from price_tracker.products.matching import auto_match_all, find_by_article
 from price_tracker.products.normalize import identity_key
 from price_tracker.products.units import parse_pack_size
@@ -78,12 +79,9 @@ def _store_id(conn: sqlite3.Connection, chain_id: int | None, p: ParsedReceipt) 
     s = p.store
     if chain_id is None or s is None or not (s.postal_code or s.street):
         return None
-    row = conn.execute(
-        "SELECT id FROM store WHERE chain_id = ? AND street IS ? AND postal_code IS ?",
-        (chain_id, s.street, s.postal_code),
-    ).fetchone()
-    if row is not None:
-        return int(row["id"])
+    known = find_store(conn, chain_id, s)
+    if known is not None:
+        return known
     cur = conn.execute(
         "INSERT INTO store (chain_id, name, street, postal_code, city, country_code) "
         "VALUES (?, ?, ?, ?, ?, ?)",

@@ -18,6 +18,8 @@ _TIME_RE = re.compile(
     re.IGNORECASE,
 )
 _POSTAL_RE = re.compile(r"^\s*(\d{5})\s+(\S.*?)\s*$")
+# OCR noise before the postal code (`2... 12345 City`); the city must be letters only
+_NOISY_POSTAL_RE = re.compile(r"^[\W\d]{0,6}\W(\d{5})\s+([^\W\d_][^\d,]*?)\s*$")
 _TOTAL_RE = re.compile(
     r"^\s*(?:summe|zu zahlen|gesamtbetrag|total|aldi preis)\b.*?(\d{1,5},\d{2})\s*(?:eur|€)?\s*$",
     re.IGNORECASE,
@@ -90,14 +92,15 @@ def is_postal_line(line: str) -> bool:
 def parse_store_address(lines: list[str], head: int = 15) -> ParsedStore | None:
     """Street = line before the first `12345 City` line within the first `head` lines."""
     top = [ln.strip() for ln in lines[:head]]
-    for i, ln in enumerate(top):
-        m = _POSTAL_RE.match(ln)
-        if m is None:
-            continue
-        street = next((c for c in reversed(top[:i]) if c), None)
-        if street is not None and not any(ch.isdigit() for ch in street):
-            street = None
-        return ParsedStore(street=street, postal_code=m[1], city=m[2])
+    for pattern in (_POSTAL_RE, _NOISY_POSTAL_RE):
+        for i, ln in enumerate(top):
+            m = pattern.match(ln)
+            if m is None:
+                continue
+            street = next((c for c in reversed(top[:i]) if c), None)
+            if street is not None and not any(ch.isdigit() for ch in street):
+                street = None
+            return ParsedStore(street=street, postal_code=m[1], city=m[2])
     return None
 
 
