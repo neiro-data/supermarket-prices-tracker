@@ -82,9 +82,9 @@ def parse_date(text: str) -> datetime | None:
     return None
 
 
-def find_postal_line(lines: list[str], head: int = 15) -> int | None:
-    """Index of the first `12345 City` line within the first `head` lines."""
-    return next((i for i, ln in enumerate(lines[:head]) if _POSTAL_RE.match(ln.strip())), None)
+def is_postal_line(line: str) -> bool:
+    """Whether the line is shaped like `12345 City`."""
+    return _POSTAL_RE.match(line) is not None
 
 
 def parse_store_address(lines: list[str], head: int = 15) -> ParsedStore | None:

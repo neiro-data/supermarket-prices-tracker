@@ -344,6 +344,86 @@ def test_unrecovered_article_is_noted_without_a_readable_postal_line() -> None:
     assert _status(p) is ReceiptStatus.NEEDS_REVIEW
 
 
+@pytest.mark.parametrize(
+    ("above", "below"),
+    [("45476 Testheim\n", ""), ("", "07000 123456\n")],
+)
+def test_header_lines_are_not_reported_as_articles(above: str, below: str) -> None:
+    head = HEAD.replace("70173 Stuttgart\n", f"{above}70173 Stuttgart\n{below}")
+    text = f"{head}100001 Testobst 1,50 A\nALDI PREIS 1,50\n"
+    p = AldiParser().parse(text, "aldi_sued")
+    assert p.review_notes == ()
+    assert _status(p) is ReceiptStatus.PARSED
+
+
+@pytest.mark.parametrize(
+    "amount",
+    ["- 0,25 A", "-0,25 A", "0,25- A"]
+    + [f"{chr(c)} 0,25 A" for c in (*range(0x2010, 0x2016), 0x2212)],
+)
+def test_unnamed_negative_amount_is_not_an_article_price(amount: str) -> None:
+    body = f"100001 Testbirnen\n{amount}\n100002 Testbrot 1,00 A\n"
+    p = _receipt(body, "1,25", "1,25")
+    assert not any("Testbirnen" in ln.name for ln in p.lines)
+    assert "text line 5: no price read for article '100001 Testbirnen'" in p.review_notes
+    assert _status(p) is ReceiptStatus.NEEDS_REVIEW
+
+
+def test_unreadable_article_is_noted_among_extra_header_lines() -> None:
+    head = HEAD.replace("70173 Stuttgart\n", "45476 Testheim\n70173 Stuttgart\n07000 123456\n")
+    text = f"{head}100001 Testbirnen lose LA\n100002 Testbrot 1,00 A\nALDI PREIS 1,00\n"
+    p = AldiParser().parse(text, "aldi_sued")
+    assert p.review_notes == ("text line 7: no price read for article '100001 Testbirnen lose LA'",)
+
+
+@pytest.mark.parametrize(
+    "discount", ["Rabatt -0,25 A", "Rabatt 0,25- A", "Rabatt\n-0,25 A", "-0,25 A"]
+)
+def test_negative_line_after_a_priced_item_stays_a_discount(discount: str) -> None:
+    p = _receipt(f"100002 Testbrot 1,00 A\n{discount}\n", "0,75", "0,75")
+    assert [ln.line_total_cents for ln in p.lines] == [100, -25]
+    assert p.lines[1].applies_to_line_no == 1
+    assert _status(p) is ReceiptStatus.PARSED
+
+
+@pytest.mark.parametrize(
+    ("label", "amount", "kind"),
+    [
+        ("Leergut", "-0,25 A", LineType.DEPOSIT_RETURN),
+        ("Pfandrueckgabe", "0,25- A", LineType.DEPOSIT_RETURN),
+        ("Pfand", "-0,25 A", LineType.DEPOSIT_RETURN),
+        ("Rabatt", "-0,25 A", LineType.DISCOUNT),
+        ("Aktion", "-0,25 A", LineType.DISCOUNT),
+    ],
+)
+def test_negative_label_takes_the_amount_on_the_next_line(
+    label: str, amount: str, kind: LineType
+) -> None:
+    body = f"100002 Testbrot 1,00 A\n100003 {label}\n{amount}\n"
+    p = _receipt(body, "0,75", "0,75")
+    assert (p.lines[1].name, p.lines[1].line_type, p.lines[1].line_total_cents) == (
+        label,
+        kind,
+        -25,
+    )
+    assert p.review_notes == ()
+    assert _status(p) is ReceiptStatus.PARSED
+
+
+@pytest.mark.parametrize("noise", ["~", ".", ":", "*"])
+@pytest.mark.parametrize("label", ["Leergut", "Pfandrueckgabe", "Pfand", "Rabatt", "Aktion"])
+def test_negative_label_takes_a_noisy_amount_on_the_next_line(label: str, noise: str) -> None:
+    body = f"100002 Testbrot 1,00 A\n100003 {label}\n{noise} -0,25 A\n"
+    p = _receipt(body, "0,75", "0,75")
+    assert (p.lines[1].name, p.lines[1].line_total_cents) == (label, -25)
+    assert p.review_notes == ()
+
+
+def test_digits_only_article_below_the_header_is_noted() -> None:
+    p = _receipt("100001 Testobst 1,50 A\n100002 4711\n", "1,50", "1,50")
+    assert p.review_notes == ("text line 6: no price read for article '100002 4711'",)
+
+
 def _aldi(text: str):  # type: ignore[no-untyped-def]
     from price_tracker.parsing.profiles.aldi import AldiParser
 
@@ -367,3 +447,10 @@ def test_aldi_sued_fixture_has_no_warnings() -> None:
     from tests.parsing.test_profiles import parse_fixture
 
     assert parse_fixture("aldi_sued").warnings == ()
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2013"])
+def test_dash_before_an_amount_proven_by_the_weight_line_is_noise(dash: str) -> None:
+    body = f"100001 Testbirnen\n0,500 kg x 3,00 EUR/kg\n{dash} 1,50 A\n"
+    p = _receipt(body, "1,50", "1,50")
+    assert [(ln.name, ln.line_total_cents) for ln in p.lines] == [("Testbirnen", 150)]

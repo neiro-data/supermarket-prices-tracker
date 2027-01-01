@@ -16,9 +16,9 @@ from price_tracker.parsing.common import (
     WEIGHT_RE,
     classify_line,
     find_payment_amount,
-    find_postal_line,
     find_total,
     fold,
+    is_postal_line,
     is_stop_line,
     parse_date,
     parse_store_address,
@@ -76,6 +76,9 @@ class _Repair:
 
 
 _LOST_COMMA_RE = re.compile(r"(?<![\d,.])(\d{3,4})\s*([A-D])$")
+# ASCII hyphen, U+2010-U+2015 and the minus sign: a possible minus, not plain OCR noise.
+_DASHES = frozenset("-\u2212" + "".join(map(chr, range(0x2010, 0x2016))))
+_HEADER_LINES = 15
 _DETAIL_LINE_TYPES = (LineType.ITEM, LineType.DEPOSIT, LineType.DEPOSIT_RETURN)
 
 
@@ -207,6 +210,48 @@ def _build_lines(entries: list[_Entry]) -> tuple[tuple[ParsedLine, ...], list[st
     return tuple(lines), notes
 
 
+def _unread_articles(entries: list[_Entry], article_re: re.Pattern[str]) -> list[_Entry]:
+    """Unpriced entries that are real articles rather than header lines.
+
+    In the header (above the first priced line), a `12345 City` line and a line
+    without letters after its number are not articles.
+    """
+    first_priced = next((e.idx for e in entries if e.cents is not None), None)
+    unread: list[_Entry] = []
+    for e in entries:
+        m = article_re.match(e.name)
+        if e.cents is not None or m is None:
+            continue
+        in_header = e.idx < _HEADER_LINES and (first_priced is None or e.idx < first_priced)
+        has_letters = any(c.isalpha() for c in e.name[m.end() :])
+        if not (in_header and (is_postal_line(e.raw) or not has_letters)):
+            unread.append(e)
+    return unread
+
+
+def _is_negative_label(name: str, cents: int) -> bool:
+    """Whether `name` labels a deposit return or discount, so its amount may be negative."""
+    return (
+        classify_line(name, cents) is LineType.DEPOSIT_RETURN
+        or classify_line(name, 0) is LineType.DISCOUNT
+    )
+
+
+def _takes_noisy_price(entry: _Entry, noise: str, cents: int) -> bool:
+    """Whether a price preceded only by punctuation belongs to the unpriced `entry`.
+
+    A dash may be a minus sign, so it counts as noise only if the label allows a
+    negative amount or the entry's weight line proves the amount.
+    """
+    if cents < 0:
+        return _is_negative_label(entry.name, cents)
+    if not any(ch in _DASHES for ch in noise):
+        return True
+    if _is_negative_label(entry.name, -cents):
+        return False
+    return entry.weight is not None and _fits(entry.weight[1], cents)
+
+
 def match_detail(text: str) -> _Detail | None:
     m = WEIGHT_RE.search(text)
     if m is not None:
@@ -330,12 +375,22 @@ def parse_receipt(
         article = None
         if not name:
             name = pending_name or "?"
-            article = take_article(name)
-        elif not any(ch.isalnum() for ch in name) and pending_name is not None:
+            # A negative amount belongs to an article only if its label says so.
+            if price.cents >= 0 or _is_negative_label(name, price.cents):
+                article = take_article(name)
+            elif entries and entries[-1].cents is None and entries[-1].name == name:
+                name = "?"
+        elif (
+            pending_name is not None
+            and not any(ch.isalnum() for ch in name)
+            and entries
+            and entries[-1].cents is None
+            and entries[-1].name == pending_name
+            and _takes_noisy_price(entries[-1], name, price.cents)
+        ):
             # OCR punctuation noise before the price of the pending article
-            article = take_article(pending_name)
-            if article is not None:
-                name = article.name
+            article = entries.pop()
+            name = article.name
         entry = add(idx, raw, name, price.cents, price.vat_code)
         if pending_detail is not None:
             attach(entry, *pending_detail)
@@ -353,12 +408,10 @@ def parse_receipt(
         rejected = _recover(entries, printed if printed is not None else payment, unmatched)
     parsed, notes = _build_lines(entries)
     notes += rejected
-    if recovery:
-        postal = find_postal_line(lines)  # matches `article_re` too
+    if options.article_re is not None:
         notes += [
             f"text line {e.idx + 1}: no price read for article {e.name!r}"
-            for e in entries
-            if e.cents is None and e.idx != postal
+            for e in _unread_articles(entries, options.article_re)
         ]
     notes += [f"weight/quantity line {i + 1} matches no item" for i in sorted(unmatched)]
 
