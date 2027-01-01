@@ -1,17 +1,17 @@
 {
   "chain": "rewe",
   "profile": "rewe",
-  "purchased_at": "2026-11-14T12:44:28",
-  "total_cents": 567,
+  "purchased_at": "2026-09-23T10:11:12",
+  "total_cents": 587,
   "city": "Stuttgart",
   "lines": [
     {
       "type": "item",
-      "name": "TESTSAFT 0,33",
+      "name": "TESTSAFT 0,75",
       "qty_milli": 2000,
       "unit": "pc",
-      "unit_price_cents": 159,
-      "total_cents": 318,
+      "unit_price_cents": 169,
+      "total_cents": 338,
       "applies_to": null
     },
     {
