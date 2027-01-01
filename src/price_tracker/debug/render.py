@@ -10,8 +10,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from price_tracker.debug.run import DebugReport, PageDebug
+from price_tracker.domain.models import LineType, ParsedLine, Unit
 from price_tracker.ingest.ocr import OcrWord
 from price_tracker.ingest.preprocess import Gray
+from price_tracker.products.units import PackSize, base_quantity_for, parse_pack_size
 
 _GREEN, _AMBER, _RED = (0, 160, 0), (230, 150, 0), (210, 0, 0)
 
@@ -65,6 +67,27 @@ def _e(value: object) -> str:
 
 def _eur(cents: int | None) -> str:
     return "n/a" if cents is None else f"{cents / 100:.2f}"
+
+
+def _pack(pack: PackSize | None) -> str:
+    return "" if pack is None else f"{pack.amount_milli / 1000:g} {pack.unit.value}"
+
+
+def _per_unit(ln: ParsedLine, pack: PackSize | None) -> tuple[int, Unit] | None:
+    """Cents per kg, l or piece of an item line, before discounts; None if unknown."""
+    if ln.line_type is not LineType.ITEM:
+        return None
+    amount = base_quantity_for(ln.quantity_milli, ln.quantity_unit.value, pack)
+    if amount is None or amount <= 0:
+        return None
+    unit: Unit
+    if ln.quantity_unit in (Unit.KG, Unit.L):
+        unit = ln.quantity_unit
+    elif pack is not None:
+        unit = pack.unit
+    else:
+        return None
+    return (ln.line_total_cents * 1000 + amount // 2) // amount, unit
 
 
 def _write_page_images(page: PageDebug, out_dir: Path) -> tuple[list[tuple[str, str]], str | None]:
@@ -133,29 +156,34 @@ def _parsed(r: DebugReport) -> str:
     p = r.outcome.parsed
     if p is None:
         return f"<p>{_e(r.outcome.failure or 'no parse result')}</p>"
-    cols = "line_no type name qty unit unit_price total vat applies_to article_no".split()
+    cols = [
+        *("line_no", "type", "name", "qty", "unit", "unit_price", "pack", "per unit"),
+        *("total", "vat", "applies_to", "article_no", "note"),
+    ]
     head = "<tr>" + "".join(f"<th>{c}</th>" for c in cols) + "</tr>"
-    rows = "".join(
-        "<tr>"
-        + "".join(
-            f"<td>{_e(v)}</td>"
-            for v in (
-                ln.line_no,
-                ln.line_type.value,
-                ln.name,
-                ln.quantity_milli / 1000,
-                ln.quantity_unit.value,
-                _eur(ln.unit_price_cents) if ln.unit_price_cents is not None else "",
-                _eur(ln.line_total_cents),
-                ln.vat_code,
-                ln.applies_to_line_no,
-                ln.article_no,
-            )
-        )
-        + "</tr>"
-        for ln in p.lines
-    )
+    rows = "".join(_parsed_row(ln) for ln in p.lines)
     return f"<table>{head}{rows}</table>"
+
+
+def _parsed_row(ln: ParsedLine) -> str:
+    pack = parse_pack_size(ln.name)
+    per_unit = _per_unit(ln, pack)
+    values = (
+        ln.line_no,
+        ln.line_type.value,
+        ln.name,
+        ln.quantity_milli / 1000,
+        ln.quantity_unit.value,
+        _eur(ln.unit_price_cents) if ln.unit_price_cents is not None else "",
+        _pack(pack),
+        "" if per_unit is None else f"{_eur(per_unit[0])}/{per_unit[1].value}",
+        _eur(ln.line_total_cents),
+        ln.vat_code,
+        ln.applies_to_line_no,
+        ln.article_no,
+        ln.note,
+    )
+    return "<tr>" + "".join(f"<td>{_e(v)}</td>" for v in values) + "</tr>"
 
 
 def render_report(report: DebugReport, out_dir: Path) -> Path:
